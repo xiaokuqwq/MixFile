@@ -216,6 +216,8 @@ func ExtractURLTolerant(body []byte, headers http.Header, cfg *EndpointConfig) (
 	rawURL = strings.TrimSpace(strings.ReplaceAll(rawURL, `\/`, "/"))
 	if cfg.URLTemplate != "" {
 		rawURL = strings.ReplaceAll(cfg.URLTemplate, "{{url}}", rawURL)
+	} else if strings.HasPrefix(rawURL, "//") {
+		rawURL = "https:" + rawURL
 	}
 	if cfg.StripQuery {
 		if idx := strings.IndexByte(rawURL, '?'); idx >= 0 {

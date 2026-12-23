@@ -1,10 +1,11 @@
 const state = {
   view: "library",
-  folder: "*",
+  folder: "/",
   query: "",
   files: [],
   folders: ["/"],
-  selectedIds: new Set(),
+  selectedFileIds: new Set(),
+  selectedFolders: new Set(),
   endpoints: [],
   templates: [],
   settings: {},
@@ -19,8 +20,8 @@ const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 const VIEW_TITLES = {
   library: "文件库",
   transfer: "上传与解析",
-  endpoints: "自定义线路",
-  webdav: "WebDAV 与备份",
+  endpoints: "线路",
+  webdav: "WebDAV",
   settings: "设置",
 };
 
@@ -48,7 +49,7 @@ function toast(msg, isErr = false) {
   el.className = "toast" + (isErr ? " err" : "");
   el.textContent = msg;
   wrap.appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+  setTimeout(() => el.remove(), 3000);
 }
 
 function fmtBytes(n) {
@@ -89,6 +90,26 @@ async function copyText(text, label = "已复制") {
   }
 }
 
+function parentFolder(f) {
+  if (!f || f === "/") return "/";
+  const idx = f.lastIndexOf("/");
+  return idx <= 0 ? "/" : f.slice(0, idx);
+}
+
+function childFoldersOf(dir) {
+  const prefix = dir === "/" ? "/" : dir + "/";
+  const set = new Set();
+  for (const f of state.folders) {
+    if (f === "/" || f === dir) continue;
+    if (f.startsWith(prefix)) {
+      const rest = f.slice(prefix.length);
+      const next = rest.split("/")[0];
+      if (next) set.add(dir === "/" ? "/" + next : dir + "/" + next);
+    }
+  }
+  return Array.from(set).sort();
+}
+
 function switchView(v) {
   state.view = v;
   $$(".nav-item").forEach((b) => b.classList.toggle("active", b.dataset.view === v));
@@ -104,55 +125,112 @@ function switchView(v) {
 // --- Library ---
 async function loadFiles() {
   try {
+    const searching = state.query.trim() !== "";
     const params = new URLSearchParams();
-    if (state.folder && state.folder !== "*") params.set("folder", state.folder);
-    if (state.query) params.set("q", state.query);
+    params.set("folder", searching ? "*" : state.folder);
+    if (searching) params.set("q", state.query.trim());
     const data = await api("/api/v1/files?" + params.toString());
     state.files = data.files || [];
     state.folders = data.folders || ["/"];
-    renderFolders();
-    renderFileTable();
+    renderBreadcrumb(searching);
+    renderFolderSelects();
+    renderFileTable(searching);
   } catch (e) {
-    toast("加载文件库失败: " + e.message, true);
+    toast("加载失败: " + e.message, true);
   }
 }
 
-function renderFolders() {
-  const bar = $("#folderBar");
-  const chips = [{ label: "全部文件", val: "*" }, ...state.folders.map((f) => ({ label: f === "/" ? "根目录" : f, val: f }))];
-  bar.innerHTML = chips
-    .map((c) => '<button class="folder-chip' + (state.folder === c.val ? " active" : "") + '" data-folder="' + escHtml(c.val) + '">' + escHtml(c.label) + "</button>")
-    .join("");
-  bar.querySelectorAll(".folder-chip").forEach((btn) => {
-    btn.onclick = () => {
-      state.folder = btn.dataset.folder;
-      state.selectedIds.clear();
-      loadFiles();
-    };
-  });
-
-  const opts = state.folders.map((f) => '<option value="' + escHtml(f) + '">' + escHtml(f === "/" ? "根目录 (/)" : f) + "</option>").join("");
-  $("#batchTargetFolder").innerHTML = opts;
-  $("#uploadFolderSelect").innerHTML = opts;
+function navigateTo(folder) {
+  state.folder = folder || "/";
+  state.query = "";
+  $("#searchInput").value = "";
+  state.selectedFileIds.clear();
+  state.selectedFolders.clear();
+  loadFiles();
 }
 
-function renderFileTable() {
+function renderBreadcrumb(searching) {
+  const nav = $("#breadcrumb");
+  const btnParent = $("#btnParentDir");
+  if (searching) {
+    nav.innerHTML = '<button class="crumb-btn" data-path="/">根目录</button><span class="crumb-sep">/</span><span class="crumb-btn current">搜索结果</span>';
+    btnParent.style.display = "inline-flex";
+    btnParent.textContent = "返回根目录";
+    btnParent.onclick = () => navigateTo("/");
+  } else {
+    const parts = state.folder === "/" ? [] : state.folder.slice(1).split("/");
+    let html = '<button class="crumb-btn' + (parts.length === 0 ? " current" : "") + '" data-path="/">根目录</button>';
+    let acc = "";
+    parts.forEach((p, idx) => {
+      acc += "/" + p;
+      const isLast = idx === parts.length - 1;
+      html += '<span class="crumb-sep">/</span><button class="crumb-btn' + (isLast ? " current" : "") + '" data-path="' + escHtml(acc) + '">' + escHtml(p) + "</button>";
+    });
+    nav.innerHTML = html;
+    if (state.folder !== "/") {
+      btnParent.style.display = "inline-flex";
+      btnParent.textContent = "返回上级";
+      btnParent.onclick = () => navigateTo(parentFolder(state.folder));
+    } else {
+      btnParent.style.display = "none";
+    }
+  }
+  nav.querySelectorAll(".crumb-btn[data-path]").forEach((b) => {
+    b.onclick = () => navigateTo(b.dataset.path);
+  });
+}
+
+function renderFolderSelects() {
+  const opts = state.folders.map((f) => '<option value="' + escHtml(f) + '">' + escHtml(f === "/" ? "根目录" : f) + "</option>").join("");
+  $("#batchTargetFolder").innerHTML = opts;
+  $("#uploadFolderSelect").innerHTML = opts;
+  if (state.folders.includes(state.folder)) {
+    $("#uploadFolderSelect").value = state.folder;
+  }
+}
+
+function renderFileTable(searching) {
   const tbody = $("#fileTableBody");
+  $("#colThirdHead").textContent = searching ? "位置" : "添加时间";
+  const subdirs = searching ? [] : childFoldersOf(state.folder);
   updateBatchBar();
-  if (!state.files.length) {
+
+  if (!subdirs.length && !state.files.length) {
     tbody.innerHTML =
-      '<tr><td colspan="6"><div class="empty-state">' +
+      '<tr><td colspan="5"><div class="empty-state">' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>' +
-      '<div><strong>当前目录还没有文件</strong></div>' +
-      '<p>点击右上角「上传文件」，或在「上传与解析」中粘贴 mf:// 分享码即可开始</p>' +
+      "<div><strong>空目录</strong></div>" +
       "</div></td></tr>";
     return;
   }
 
-  tbody.innerHTML = state.files
+  const folderRows = subdirs
+    .map((dir) => {
+      const name = dir.split("/").pop();
+      const checked = state.selectedFolders.has(dir) ? " checked" : "";
+      return (
+        '<tr class="folder-row" data-open-dir="' + escHtml(dir) + '">' +
+        '<td><input type="checkbox" class="folder-check" data-dir="' + escHtml(dir) + '"' + checked + " /></td>" +
+        '<td><div class="file-name-cell">' +
+        '<div class="folder-icon"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></div>' +
+        '<span class="file-name-text">' + escHtml(name) + "</span>" +
+        "</div></td>" +
+        '<td class="muted">文件夹</td>' +
+        '<td class="muted">-</td>' +
+        '<td><div class="row-actions">' +
+        '<button class="icon-btn danger" data-del-dir="' + escHtml(dir) + '" title="删除文件夹"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>' +
+        "</div></td></tr>"
+      );
+    })
+    .join("");
+
+  const fileRows = state.files
     .map((f) => {
-      const checked = state.selectedIds.has(f.id) ? " checked" : "";
+      const checked = state.selectedFileIds.has(f.id) ? " checked" : "";
       const starCls = f.favorite ? " starred" : "";
+      const thirdCol = searching
+        ? '<span class="badge badge-mint">' + escHtml(f.folder === "/" ? "根目录" : f.folder) + "</span>"
+        : '<span class="muted tabular">' + fmtTime(f.created_at) + "</span>";
       return (
         "<tr>" +
         '<td><input type="checkbox" class="row-check" data-id="' + escHtml(f.id) + '"' + checked + " /></td>" +
@@ -161,34 +239,56 @@ function renderFileTable() {
         '<span class="file-name-text" title="' + escHtml(f.name) + '">' + escHtml(f.name) + "</span>" +
         "</div></td>" +
         '<td class="tabular">' + fmtBytes(f.size) + "</td>" +
-        '<td><span class="badge badge-mint">' + escHtml(f.folder === "/" ? "根目录" : f.folder) + "</span></td>" +
-        '<td class="muted tabular">' + fmtTime(f.created_at) + "</td>" +
+        "<td>" + thirdCol + "</td>" +
         '<td><div class="row-actions">' +
         '<button class="icon-btn' + starCls + '" data-act="fav" data-id="' + escHtml(f.id) + '" title="收藏"><svg viewBox="0 0 24 24" fill="' + (f.favorite ? "currentColor" : "none") + '" stroke="currentColor" stroke-width="1.8"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>' +
-        '<button class="icon-btn" data-act="preview" data-id="' + escHtml(f.id) + '" title="在线预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
+        '<button class="icon-btn" data-act="preview" data-id="' + escHtml(f.id) + '" title="预览"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>' +
         '<button class="icon-btn" data-act="copy" data-id="' + escHtml(f.id) + '" title="复制分享码"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>' +
-        '<button class="icon-btn" data-act="download" data-id="' + escHtml(f.id) + '" title="下载到本地"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>' +
+        '<button class="icon-btn" data-act="download" data-id="' + escHtml(f.id) + '" title="下载"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>' +
         '<button class="icon-btn danger" data-act="delete" data-id="' + escHtml(f.id) + '" title="删除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>' +
         "</div></td></tr>"
       );
     })
     .join("");
 
-  tbody.querySelectorAll(".row-check").forEach((cb) => {
+  tbody.innerHTML = folderRows + fileRows;
+
+  tbody.querySelectorAll(".folder-row").forEach((tr) => {
+    tr.onclick = (e) => {
+      if (e.target.closest("input, button")) return;
+      navigateTo(tr.dataset.openDir);
+    };
+  });
+  tbody.querySelectorAll(".folder-check").forEach((cb) => {
     cb.onchange = () => {
-      if (cb.checked) state.selectedIds.add(cb.dataset.id);
-      else state.selectedIds.delete(cb.dataset.id);
+      if (cb.checked) state.selectedFolders.add(cb.dataset.dir);
+      else state.selectedFolders.delete(cb.dataset.dir);
       updateBatchBar();
     };
   });
-
+  tbody.querySelectorAll("[data-del-dir]").forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.stopPropagation();
+      await api("/api/v1/folders", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: btn.dataset.delDir }) });
+      state.selectedFolders.delete(btn.dataset.delDir);
+      toast("已删除文件夹");
+      loadFiles();
+    };
+  });
+  tbody.querySelectorAll(".row-check").forEach((cb) => {
+    cb.onchange = () => {
+      if (cb.checked) state.selectedFileIds.add(cb.dataset.id);
+      else state.selectedFileIds.delete(cb.dataset.id);
+      updateBatchBar();
+    };
+  });
   tbody.querySelectorAll("[data-act]").forEach((btn) => {
     btn.onclick = () => handleFileAction(btn.dataset.act, btn.dataset.id);
   });
 }
 
 function updateBatchBar() {
-  const n = state.selectedIds.size;
+  const n = state.selectedFileIds.size + state.selectedFolders.size;
   $("#batchBar").classList.toggle("show", n > 0);
   $("#batchCount").textContent = "已选 " + n + " 项";
 }
@@ -206,20 +306,20 @@ async function handleFileAction(act, id) {
     openPreview(f.name, f.share_code, f.short_code);
   } else if (act === "download") {
     try {
-      toast("开始下载 " + f.name + "...");
+      toast("正在下载 " + f.name);
       const res = await api("/api/v1/download/disk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: f.share_code }),
       });
-      toast("已保存到: " + res.path);
+      toast("已保存: " + res.path);
     } catch (e) {
       toast("下载失败: " + e.message, true);
     }
   } else if (act === "delete") {
     await api("/api/v1/files", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids: [id] }) });
-    state.selectedIds.delete(id);
-    toast("已移除记录");
+    state.selectedFileIds.delete(id);
+    toast("已删除");
     loadFiles();
   }
 }
@@ -238,7 +338,7 @@ function openPreview(name, longCode, shortCode) {
   } else if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext)) {
     stage.innerHTML = '<img src="' + url + '" alt="' + escHtml(name) + '" />';
   } else {
-    stage.innerHTML = '<div class="empty-state"><div><strong>' + escHtml(name) + '</strong></div><p>该文件类型请下载到本地打开</p></div>';
+    stage.innerHTML = '<div class="empty-state"><strong>' + escHtml(name) + "</strong></div>";
   }
   $("#previewDrawer").classList.add("open");
 }
@@ -250,7 +350,7 @@ async function uploadFiles(fileList) {
   for (const file of fileList) {
     const fd = new FormData();
     fd.append("file", file);
-    toast("正在加密上传 " + file.name + "...");
+    toast("正在上传 " + file.name);
     try {
       await api("/api/v1/upload?folder=" + encodeURIComponent(folder) + "&endpoint=" + encodeURIComponent(ep), {
         method: "POST",
@@ -272,7 +372,7 @@ async function loadTasks() {
     const list = $("#taskList");
     const tasks = data.tasks || [];
     if (!tasks.length) {
-      list.innerHTML = '<p class="muted" style="margin:4px 0;">暂无传输任务</p>';
+      list.innerHTML = '<p class="muted" style="margin:4px 0;">暂无任务</p>';
       return;
     }
     list.innerHTML = tasks
@@ -281,7 +381,7 @@ async function loadTasks() {
         const pct = t.total_bytes > 0 ? Math.min(100, Math.round((t.done_bytes * 100) / t.total_bytes)) : t.status === "completed" ? 100 : 15;
         const badge =
           t.status === "completed"
-            ? '<span class="badge badge-success">' + (t.dedup_hit ? "MD5 秒传" : "已完成") + "</span>"
+            ? '<span class="badge badge-success">' + (t.dedup_hit ? "秒传" : "完成") + "</span>"
             : t.status === "failed"
             ? '<span class="badge badge-danger">失败</span>'
             : '<span class="badge badge-mint">' + fmtBytes(t.speed_bps) + "/s</span>";
@@ -307,75 +407,86 @@ async function loadEndpoints() {
     const sel = $("#uploadEndpointSelect");
     const enabled = state.endpoints.filter((e) => e.enabled);
     if (!enabled.length) {
-      sel.innerHTML = '<option value="">请先在「自定义线路」添加线路</option>';
+      sel.innerHTML = '<option value="">无可用线路</option>';
     } else {
-      sel.innerHTML = enabled.map((e) => '<option value="' + escHtml(e.id) + '">' + escHtml(e.name) + " (" + e.type.toUpperCase() + ")</option>").join("");
+      sel.innerHTML = enabled.map((e) => '<option value="' + escHtml(e.id) + '">' + escHtml(e.name) + "</option>").join("");
     }
   } catch (e) {
     toast("加载线路失败: " + e.message, true);
   }
 }
 
+function renderEndpointCard(ep) {
+  return (
+    '<div class="ep-row" data-ep-id="' + escHtml(ep.id) + '">' +
+    '<div class="ep-meta">' +
+    '<div class="ep-name-line">' +
+    '<span class="ep-name">' + escHtml(ep.name) + "</span>" +
+    (ep.builtin ? '<span class="badge badge-mint">内置</span>' : '<span class="badge badge-sky">' + ep.type.toUpperCase() + "</span>") +
+    (ep.encrypt ? '<span class="badge badge-mint">AES-256</span>' : "") +
+    (ep.enabled ? '<span class="badge badge-success">启用</span>' : '<span class="badge">停用</span>') +
+    "</div>" +
+    '<div class="ep-url">' + escHtml(ep.type === "js" ? "JS 脚本" : ep.upload_url || "-") + "</div>" +
+    '<div class="ep-test-slot" id="test-slot-' + escHtml(ep.id) + '"></div>' +
+    "</div>" +
+    '<div style="display:flex;gap:8px;flex-shrink:0;">' +
+    '<button class="btn btn-sm" data-ep-act="toggle" data-id="' + escHtml(ep.id) + '">' + (ep.enabled ? "停用" : "启用") + "</button>" +
+    '<button class="btn btn-sm" data-ep-act="test" data-id="' + escHtml(ep.id) + '">测速</button>' +
+    '<button class="btn btn-sm" data-ep-act="edit" data-id="' + escHtml(ep.id) + '">编辑</button>' +
+    (ep.builtin ? "" : '<button class="btn btn-sm btn-danger" data-ep-act="del" data-id="' + escHtml(ep.id) + '">删除</button>') +
+    "</div></div>"
+  );
+}
+
 function renderEndpoints() {
   const wrap = $("#endpointList");
-  if (!state.endpoints.length) {
-    wrap.innerHTML =
-      '<div class="surface empty-state">' +
-      '<div><strong>还没有自定义线路</strong></div>' +
-      '<p>点击上方「+ 通用图床模板」「+ AList 模板」或「+ JS 脚本模板」快速创建，自动获得 AES-256 加密与图像伪装</p>' +
-      "</div>";
-    return;
+  const builtins = state.endpoints.filter((e) => e.builtin);
+  const customs = state.endpoints.filter((e) => !e.builtin);
+
+  let html = "";
+  if (builtins.length) {
+    html += '<div class="group-label">内置线路</div><div class="ep-list">' + builtins.map(renderEndpointCard).join("") + "</div>";
   }
-  wrap.innerHTML = state.endpoints
-    .map((ep) => {
-      return (
-        '<div class="ep-row" data-ep-id="' + escHtml(ep.id) + '">' +
-        '<div class="ep-meta">' +
-        '<div class="ep-name-line">' +
-        '<span class="ep-name">' + escHtml(ep.name) + "</span>" +
-        '<span class="badge badge-sky">' + ep.type.toUpperCase() + "</span>" +
-        (ep.encrypt ? '<span class="badge badge-mint">AES-256</span>' : "") +
-        '<span class="badge badge-amber">' + escHtml((ep.disguise || "gif").toUpperCase()) + "</span>" +
-        (ep.enabled ? '<span class="badge badge-success">启用</span>' : '<span class="badge">已禁用</span>') +
-        "</div>" +
-        '<div class="ep-url">' + escHtml(ep.type === "js" ? "自定义 JS 脚本（mixfile-scripts 兼容）" : ep.upload_url || "-") + "</div>" +
-        '<div class="ep-test-slot" id="test-slot-' + escHtml(ep.id) + '"></div>' +
-        "</div>" +
-        '<div style="display:flex;gap:8px;flex-shrink:0;">' +
-        '<button class="btn btn-sm" data-ep-act="test" data-id="' + escHtml(ep.id) + '">一键测速</button>' +
-        '<button class="btn btn-sm" data-ep-act="edit" data-id="' + escHtml(ep.id) + '">编辑</button>' +
-        '<button class="btn btn-sm btn-danger" data-ep-act="del" data-id="' + escHtml(ep.id) + '">删除</button>' +
-        "</div></div>"
-      );
-    })
-    .join("");
+  html += '<div class="group-label">自定义线路</div>';
+  if (customs.length) {
+    html += '<div class="ep-list">' + customs.map(renderEndpointCard).join("") + "</div>";
+  } else {
+    html += '<div class="surface empty-state" style="padding:32px 20px;"><p>点击右上角添加自定义 HTTP 或 JS 线路</p></div>';
+  }
+  wrap.innerHTML = html;
 
   wrap.querySelectorAll("[data-ep-act]").forEach((btn) => {
     btn.onclick = async () => {
       const ep = state.endpoints.find((x) => x.id === btn.dataset.id);
       if (!ep) return;
+      if (btn.dataset.epAct === "toggle") {
+        await api("/api/v1/endpoints", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...ep, enabled: !ep.enabled }),
+        });
+        loadEndpoints();
+      }
       if (btn.dataset.epAct === "edit") openEndpointEditor(ep);
       if (btn.dataset.epAct === "del") {
         await api("/api/v1/endpoints?id=" + encodeURIComponent(ep.id), { method: "DELETE" });
-        toast("已删除线路");
+        toast("已删除");
         loadEndpoints();
       }
       if (btn.dataset.epAct === "test") {
         const slot = $("#test-slot-" + ep.id);
-        slot.innerHTML = '<div class="ep-test-banner">正在执行 AES-256 加密上传 → 回读解密 → SHA-256 校验...</div>';
+        slot.innerHTML = '<div class="ep-test-banner">测速中...</div>';
         try {
           const r = await api("/api/v1/endpoints/test", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(ep),
           });
-          if (r.ok) {
-            slot.innerHTML = '<div class="ep-test-banner ok tabular">验证通过 · 上传 ' + r.upload_ms + "ms · 回读 " + r.download_ms + "ms · SHA-256 校验一致</div>";
-          } else {
-            slot.innerHTML = '<div class="ep-test-banner err">验证失败: ' + escHtml(r.error) + "</div>";
-          }
+          slot.innerHTML = r.ok
+            ? '<div class="ep-test-banner ok tabular">通过 · 上传 ' + r.upload_ms + "ms · 下载 " + r.download_ms + "ms</div>"
+            : '<div class="ep-test-banner err">失败: ' + escHtml(r.error) + "</div>";
         } catch (e) {
-          slot.innerHTML = '<div class="ep-test-banner err">测试异常: ' + escHtml(e.message) + "</div>";
+          slot.innerHTML = '<div class="ep-test-banner err">' + escHtml(e.message) + "</div>";
         }
       }
     };
@@ -385,7 +496,7 @@ function renderEndpoints() {
 function openEndpointEditor(ep = null, isNew = false) {
   const ed = $("#endpointEditor");
   ed.style.display = "block";
-  $("#epEditorTitle").textContent = isNew ? "新建自定义线路" : "编辑线路 · " + (ep?.name || "");
+  $("#epEditorTitle").textContent = isNew ? "新建线路" : "编辑 · " + (ep?.name || "");
   $("#epId").value = isNew ? "" : ep?.id || "";
   $("#epName").value = ep?.name || "";
   $("#epType").value = ep?.type || "http";
@@ -423,11 +534,12 @@ function toggleEpMode() {
 function readEndpointForm() {
   let headers = {};
   const rawHdr = $("#epHeaders").value.trim();
-  if (rawHdr) {
-    headers = JSON.parse(rawHdr);
-  }
+  if (rawHdr) headers = JSON.parse(rawHdr);
+  const existing = state.endpoints.find((x) => x.id === $("#epId").value.trim());
   return {
     id: $("#epId").value.trim(),
+    builtin: existing ? !!existing.builtin : false,
+    extra_form_fields: existing ? existing.extra_form_fields : undefined,
     name: $("#epName").value.trim() || "未命名线路",
     type: $("#epType").value,
     enabled: $("#epEnabled").checked,
@@ -488,17 +600,23 @@ function init() {
 
   $("#btnQuickUpload").onclick = () => switchView("transfer");
   $("#btnNewFolder").onclick = async () => {
-    const name = prompt("输入新文件夹路径（如 /影音 或 /文档/项目）");
-    if (!name) return;
-    await api("/api/v1/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: name }) });
+    const name = prompt("新文件夹名称");
+    if (!name || !name.trim()) return;
+    const clean = name.trim().replace(/^\/+|\/+$/g, "");
+    const target = state.folder === "/" ? "/" + clean : state.folder + "/" + clean;
+    await api("/api/v1/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: target }) });
     toast("已创建文件夹");
     loadFiles();
   };
 
   $("#checkAll").onchange = (e) => {
-    state.selectedIds.clear();
-    if (e.target.checked) state.files.forEach((f) => state.selectedIds.add(f.id));
-    renderFileTable();
+    state.selectedFileIds.clear();
+    state.selectedFolders.clear();
+    if (e.target.checked) {
+      state.files.forEach((f) => state.selectedFileIds.add(f.id));
+      if (!state.query.trim()) childFoldersOf(state.folder).forEach((d) => state.selectedFolders.add(d));
+    }
+    renderFileTable(state.query.trim() !== "");
   };
 
   $("#btnBatchMove").onclick = async () => {
@@ -506,26 +624,37 @@ function init() {
     await api("/api/v1/batch-move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ file_ids: Array.from(state.selectedIds), target }),
+      body: JSON.stringify({
+        file_ids: Array.from(state.selectedFileIds),
+        folders: Array.from(state.selectedFolders),
+        target,
+      }),
     });
-    state.selectedIds.clear();
-    toast("批量移动成功");
+    state.selectedFileIds.clear();
+    state.selectedFolders.clear();
+    toast("移动成功");
     loadFiles();
   };
 
   $("#btnBatchDelete").onclick = async () => {
-    await api("/api/v1/files", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ids: Array.from(state.selectedIds) }),
-    });
-    state.selectedIds.clear();
-    toast("已删除所选文件");
+    if (state.selectedFileIds.size) {
+      await api("/api/v1/files", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(state.selectedFileIds) }),
+      });
+    }
+    for (const dir of state.selectedFolders) {
+      await api("/api/v1/folders", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: dir }) });
+    }
+    state.selectedFileIds.clear();
+    state.selectedFolders.clear();
+    toast("已删除");
     loadFiles();
   };
 
   $("#btnBatchExport").onclick = () => {
-    const ids = Array.from(state.selectedIds).join(",");
+    const ids = Array.from(state.selectedFileIds).join(",");
     window.location.href = "/api/v1/mixlist/export?ids=" + encodeURIComponent(ids);
   };
   $("#btnExportAllMixList").onclick = () => (window.location.href = "/api/v1/mixlist/export");
@@ -535,7 +664,7 @@ function init() {
     if (!f) return;
     const text = await f.text();
     const res = await api("/api/v1/mixlist/import", { method: "POST", body: text });
-    toast("已导入 " + res.imported + " 个分享记录");
+    toast("已导入 " + res.imported + " 项");
     loadFiles();
   };
 
@@ -572,7 +701,6 @@ function init() {
       state.parsedShare = res;
       $("#srName").textContent = res.info.f;
       $("#srSize").textContent = fmtBytes(res.info.s);
-      $("#srMeta").textContent = "伪装头 " + res.info.h + "B · Referer: " + (res.info.r || "无");
       $("#shareResultBox").style.display = "block";
     } catch (e) {
       toast("解析失败: " + e.message, true);
@@ -591,19 +719,19 @@ function init() {
     await api("/api/v1/share/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: state.parsedShare.long_code, folder: "/" }),
+      body: JSON.stringify({ code: state.parsedShare.long_code, folder: state.folder }),
     });
-    toast("已收藏到文件库");
+    toast("已存入文件库");
   };
   $("#btnShareDownload").onclick = async () => {
     if (!state.parsedShare) return;
-    toast("开始下载...");
+    toast("正在下载");
     const res = await api("/api/v1/download/disk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: state.parsedShare.long_code }),
     });
-    toast("已保存到: " + res.path);
+    toast("已保存: " + res.path);
   };
 
   // Endpoints
@@ -620,7 +748,7 @@ function init() {
     try {
       const cfg = readEndpointForm();
       await api("/api/v1/endpoints", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
-      toast("线路已保存");
+      toast("已保存");
       $("#endpointEditor").style.display = "none";
       loadEndpoints();
     } catch (e) {
@@ -630,33 +758,33 @@ function init() {
   $("#btnTestEditorEndpoint").onclick = async () => {
     const out = $("#epEditorTestOut");
     out.style.display = "block";
-    out.innerHTML = '<div class="ep-test-banner">正在执行端到端加密回环验证...</div>';
+    out.innerHTML = '<div class="ep-test-banner">测速中...</div>';
     try {
       const cfg = readEndpointForm();
       const r = await api("/api/v1/endpoints/test", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
       out.innerHTML = r.ok
-        ? '<div class="ep-test-banner ok tabular">验证通过 · 上传 ' + r.upload_ms + "ms · 回读 " + r.download_ms + "ms · SHA-256 一致</div>"
-        : '<div class="ep-test-banner err">验证失败: ' + escHtml(r.error) + "</div>";
+        ? '<div class="ep-test-banner ok tabular">通过 · 上传 ' + r.upload_ms + "ms · 下载 " + r.download_ms + "ms</div>"
+        : '<div class="ep-test-banner err">失败: ' + escHtml(r.error) + "</div>";
     } catch (e) {
-      out.innerHTML = '<div class="ep-test-banner err">配置错误: ' + escHtml(e.message) + "</div>";
+      out.innerHTML = '<div class="ep-test-banner err">' + escHtml(e.message) + "</div>";
     }
   };
 
   // WebDAV & Backup
-  $("#btnCopyDavUrl").onclick = () => copyText($("#davUrlBox").textContent, "已复制 WebDAV 地址");
+  $("#btnCopyDavUrl").onclick = () => copyText($("#davUrlBox").textContent, "已复制");
   $("#btnSaveDav").onclick = async () => {
     const st = { ...state.settings, webdav_enabled: $("#davEnabled").checked, webdav_user: $("#davUser").value.trim(), webdav_pass: $("#davPass").value };
     await api("/api/v1/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st) });
-    toast("WebDAV 配置已更新");
+    toast("已保存");
     loadSettings();
   };
   $("#btnExportBackup").onclick = () => {
     const pass = $("#backupPass").value.trim();
-    if (!pass) return toast("请输入备份加密密码", true);
+    if (!pass) return toast("请输入密码", true);
     window.location.href = "/api/v1/backup/export?pass=" + encodeURIComponent(pass);
   };
   $("#btnImportBackup").onclick = () => {
-    if (!$("#backupPass").value.trim()) return toast("请先输入备份解密密码", true);
+    if (!$("#backupPass").value.trim()) return toast("请输入密码", true);
     $("#backupImportInput").click();
   };
   $("#backupImportInput").onchange = async (e) => {
@@ -665,7 +793,7 @@ function init() {
     try {
       const buf = await f.arrayBuffer();
       const res = await api("/api/v1/backup/import?pass=" + encodeURIComponent($("#backupPass").value.trim()), { method: "POST", body: buf });
-      toast("恢复成功，新增 " + res.imported + " 条文件记录");
+      toast("已恢复 " + res.imported + " 项");
       loadFiles();
     } catch (err) {
       toast("恢复失败: " + err.message, true);
@@ -685,7 +813,7 @@ function init() {
       short_code_default: $("#setShortDefault").checked,
     };
     await api("/api/v1/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(st) });
-    toast("设置已保存");
+    toast("已保存");
     loadSettings();
   };
 
@@ -700,17 +828,17 @@ function init() {
       $("#previewStage").innerHTML = "";
     }
   };
-  $("#btnPreviewCopyLong").onclick = () => state.previewItem && copyText(state.previewItem.longCode, "已复制长分享码");
-  $("#btnPreviewCopyShort").onclick = () => state.previewItem && copyText(state.previewItem.shortCode || state.previewItem.longCode, "已复制短分享码");
+  $("#btnPreviewCopyLong").onclick = () => state.previewItem && copyText(state.previewItem.longCode, "已复制长码");
+  $("#btnPreviewCopyShort").onclick = () => state.previewItem && copyText(state.previewItem.shortCode || state.previewItem.longCode, "已复制短码");
   $("#btnPreviewDownload").onclick = async () => {
     if (!state.previewItem) return;
-    toast("开始下载...");
+    toast("正在下载");
     const res = await api("/api/v1/download/disk", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ code: state.previewItem.longCode }),
     });
-    toast("已保存到: " + res.path);
+    toast("已保存: " + res.path);
   };
 
   loadSettings();

@@ -107,6 +107,9 @@ func Open(dataPath string) (*Store, error) {
 	if s.data.Settings.DownloadDir == "" {
 		s.data.Settings.DownloadDir = defaultDownloadDir()
 	}
+	if len(s.data.Endpoints) == 0 {
+		s.data.Endpoints = endpoint.BuiltinEndpoints()
+	}
 	return s, nil
 }
 

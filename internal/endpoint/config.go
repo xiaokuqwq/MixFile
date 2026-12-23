@@ -2,19 +2,17 @@ package endpoint
 
 import "time"
 
-// EndpointConfig defines a custom or preset upload/download endpoint.
-// Every custom endpoint gets full MixFile parity: AES-256-GCM encryption,
-// SHA-256 per-chunk tamper check, image header disguise, retries, proxy, and failover.
+// EndpointConfig defines a built-in or custom upload/download endpoint.
 type EndpointConfig struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`
 	Type        string `json:"type"` // "http" | "js"
+	Builtin     bool   `json:"builtin,omitempty"`
 	Enabled     bool   `json:"enabled"`
 	Priority    int    `json:"priority"`
 	Description string `json:"description,omitempty"`
 
-	// First-class MixFile security & transfer settings (shared by all custom endpoints)
-	Encrypt     bool   `json:"encrypt"`       // Always default true (AES-256-GCM + SHA-256)
+	Encrypt     bool   `json:"encrypt"`
 	Disguise    string `json:"disguise"`      // "gif" | "png" | "jpeg" | "webp" | "none"
 	ChunkSizeKB int    `json:"chunk_size_kb"` // Default 1024 KB
 	Concurrency int    `json:"concurrency"`   // Default 6
@@ -24,28 +22,25 @@ type EndpointConfig struct {
 	InsecureTLS bool   `json:"insecure_tls,omitempty"`
 	Referer     string `json:"referer,omitempty"`
 
-	// Declarative HTTP custom endpoint fields
 	UploadURL        string            `json:"upload_url,omitempty"`
-	Method           string            `json:"method,omitempty"`            // "POST" | "PUT"
-	BodyMode         string            `json:"body_mode,omitempty"`         // "multipart" | "raw"
-	FileField        string            `json:"file_field,omitempty"`        // default "file"
-	FileName         string            `json:"file_name,omitempty"`         // default disguise filename e.g. "1.gif"
-	ContentType      string            `json:"content_type,omitempty"`      // default disguise mime
+	Method           string            `json:"method,omitempty"`
+	BodyMode         string            `json:"body_mode,omitempty"`
+	FileField        string            `json:"file_field,omitempty"`
+	FileName         string            `json:"file_name,omitempty"`
+	ContentType      string            `json:"content_type,omitempty"`
 	Headers          map[string]string `json:"headers,omitempty"`
 	QueryParams      map[string]string `json:"query_params,omitempty"`
 	ExtraFormFields  map[string]string `json:"extra_form_fields,omitempty"`
-	AcceptStatus     []int             `json:"accept_status,omitempty"`     // default 200..299
+	AcceptStatus     []int             `json:"accept_status,omitempty"`
 	ResponseJSONPath string            `json:"response_json_path,omitempty"`
 	ResponseRegex    string            `json:"response_regex,omitempty"`
-	URLTemplate      string            `json:"url_template,omitempty"`      // e.g. "https://cdn.example.com/{{url}}"
+	URLTemplate      string            `json:"url_template,omitempty"`
 	StripQuery       bool              `json:"strip_query,omitempty"`
-	AutoExtractURL   bool              `json:"auto_extract_url"`            // fallback URL scanner
+	AutoExtractURL   bool              `json:"auto_extract_url"`
 
-	// JavaScript custom endpoint fields (goja VM, mixfile-scripts compatible)
 	Script string `json:"script,omitempty"`
 }
 
-// Normalize fills sensible defaults without altering explicit user choices.
 func (c *EndpointConfig) Normalize() {
 	if c.Type == "" {
 		c.Type = "http"
@@ -93,38 +88,111 @@ func (c *EndpointConfig) Timeout() time.Duration {
 	return time.Duration(c.TimeoutSec) * time.Second
 }
 
-// TestResult reports one-click round-trip verification (encrypt -> upload -> download -> decrypt -> SHA-256).
 type TestResult struct {
-	OK           bool     `json:"ok"`
-	UploadMS     int64    `json:"upload_ms"`
-	DownloadMS   int64    `json:"download_ms"`
-	TotalMS      int64    `json:"total_ms"`
-	UploadedURL  string   `json:"uploaded_url,omitempty"`
-	RefererUsed  string   `json:"referer_used,omitempty"`
-	Disguise     string   `json:"disguise"`
-	Encrypted    bool     `json:"encrypted"`
-	SHA256Match  bool     `json:"sha256_match"`
-	Logs         []string `json:"logs,omitempty"`
-	Error        string   `json:"error,omitempty"`
+	OK          bool     `json:"ok"`
+	UploadMS    int64    `json:"upload_ms"`
+	DownloadMS  int64    `json:"download_ms"`
+	TotalMS     int64    `json:"total_ms"`
+	UploadedURL string   `json:"uploaded_url,omitempty"`
+	RefererUsed string   `json:"referer_used,omitempty"`
+	Disguise    string   `json:"disguise"`
+	Encrypted   bool     `json:"encrypted"`
+	SHA256Match bool     `json:"sha256_match"`
+	Logs        []string `json:"logs,omitempty"`
+	Error       string   `json:"error,omitempty"`
 }
 
-// BuiltinTemplates returns ready-to-use templates for popular custom endpoints.
-func BuiltinTemplates() []EndpointConfig {
+// BuiltinEndpoints returns ready-to-use, live-verified public endpoints seeded on first launch.
+func BuiltinEndpoints() []EndpointConfig {
 	return []EndpointConfig{
 		{
-			ID:               "tpl-image-host",
-			Name:             "通用图床 (Multipart / Lsky / Chevereto)",
+			ID:               "builtin-a1",
+			Name:             "线路 A1",
 			Type:             "http",
+			Builtin:          true,
 			Enabled:          true,
 			Priority:         1,
-			Description:      "适配绝大多数支持 multipart/form-data 的图床接口，内置 GIF 伪装与 AES-256-GCM 加密，自动提取返回链接。",
 			Encrypt:          true,
 			Disguise:         "gif",
 			ChunkSizeKB:      1024,
 			Concurrency:      6,
 			Retries:          3,
 			TimeoutSec:       30,
-			UploadURL:        "https://your-image-host.example/api/v1/upload",
+			Referer:          "https://kf.flash.cn/",
+			UploadURL:        "https://kf.flash.cn/service/upload",
+			Method:           "POST",
+			BodyMode:         "multipart",
+			FileField:        "FileUploadForm[file]",
+			FileName:         "1.gif",
+			ContentType:      "image/gif",
+			ExtraFormFields:  map[string]string{"flag": ""},
+			ResponseJSONPath: "0.url",
+			URLTemplate:      "https:{{url}}",
+			AutoExtractURL:   true,
+		},
+		{
+			ID:              "builtin-catbox",
+			Name:            "Catbox",
+			Type:            "http",
+			Builtin:         true,
+			Enabled:         true,
+			Priority:        2,
+			Encrypt:         true,
+			Disguise:        "gif",
+			ChunkSizeKB:     2048,
+			Concurrency:     6,
+			Retries:         3,
+			TimeoutSec:      30,
+			UploadURL:       "https://catbox.moe/user/api.php",
+			Method:          "POST",
+			BodyMode:        "multipart",
+			FileField:       "fileToUpload",
+			FileName:        "1.gif",
+			ContentType:     "image/gif",
+			ExtraFormFields: map[string]string{"reqtype": "fileupload"},
+			AutoExtractURL:  true,
+		},
+		{
+			ID:              "builtin-litterbox",
+			Name:            "Litterbox (72h)",
+			Type:            "http",
+			Builtin:         true,
+			Enabled:         false,
+			Priority:        3,
+			Encrypt:         true,
+			Disguise:        "gif",
+			ChunkSizeKB:     2048,
+			Concurrency:     6,
+			Retries:         3,
+			TimeoutSec:      30,
+			UploadURL:       "https://litterbox.catbox.moe/resources/internals/api.php",
+			Method:          "POST",
+			BodyMode:        "multipart",
+			FileField:       "fileToUpload",
+			FileName:        "1.gif",
+			ContentType:     "image/gif",
+			ExtraFormFields: map[string]string{"reqtype": "fileupload", "time": "72h"},
+			AutoExtractURL:  true,
+		},
+	}
+}
+
+// BuiltinTemplates returns starter templates for creating custom endpoints.
+func BuiltinTemplates() []EndpointConfig {
+	return []EndpointConfig{
+		{
+			ID:               "tpl-image-host",
+			Name:             "通用图床",
+			Type:             "http",
+			Enabled:          true,
+			Priority:         10,
+			Encrypt:          true,
+			Disguise:         "gif",
+			ChunkSizeKB:      1024,
+			Concurrency:      6,
+			Retries:          3,
+			TimeoutSec:       30,
+			UploadURL:        "https://your-host.example/api/v1/upload",
 			Method:           "POST",
 			BodyMode:         "multipart",
 			FileField:        "file",
@@ -136,11 +204,10 @@ func BuiltinTemplates() []EndpointConfig {
 		},
 		{
 			ID:          "tpl-alist",
-			Name:        "AList 自定义线路 (PUT 直传)",
+			Name:        "AList",
 			Type:        "http",
 			Enabled:     true,
-			Priority:    2,
-			Description: "适配 AList /api/fs/put 或兼容 MixFile HTTP 上传端点（对应 Issue #37），支持 AES-256 加密分片。",
+			Priority:    11,
 			Encrypt:     true,
 			Disguise:    "gif",
 			ChunkSizeKB: 2048,
@@ -158,27 +225,23 @@ func BuiltinTemplates() []EndpointConfig {
 		},
 		{
 			ID:          "tpl-js-script",
-			Name:        "自定义 JS 线路 (兼容 mixfile-scripts)",
+			Name:        "腾讯文档 (JS)",
 			Type:        "js",
 			Enabled:     true,
-			Priority:    3,
-			Description: "完整兼容 InvertGeek/mixfile-scripts 脚本规范（request/setReferer/IMAGE_DATA/print），自动享受加密与 SHA-256 校验。",
+			Priority:    12,
 			Encrypt:     true,
 			Disguise:    "gif",
 			ChunkSizeKB: 1024,
 			Concurrency: 6,
 			Retries:     3,
 			TimeoutSec:  30,
-			Script: `// 兼容 InvertGeek/mixfile-scripts 规范
-// 可用变量: IMAGE_DATA (Base64加密分片), HEAD_SIZE, FILE_NAME
-// 可用函数: request(method, url, formDataOrBody, headers), setReferer(url), print(msg), hash(algo, str)
-const referer = "https://example.com/";
+			Script: `const cookie = "填写 docs.qq.com Cookie";
+const referer = "https://docs.qq.com/";
 setReferer(referer);
-const formData = { file: [IMAGE_DATA, FILE_NAME || "1.gif", "image/gif"] };
-const res = request("POST", "https://your-host.example/upload", formData, { referer });
-const data = JSON.parse(res.text);
-// 支持直接返回 URL 字符串、对象 {url} 或任意含链接文本
-data.url || data.data.url;
+const formData = { file: [IMAGE_DATA, "1.gif", "image/gif"] };
+const { text } = request("POST", "https://docs.qq.com/api/docsdata/image/upload", formData, { referer, cookie });
+const data = JSON.parse(text);
+data.url.split("?")[0];
 `,
 		},
 	}
