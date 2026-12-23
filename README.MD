@@ -1,101 +1,38 @@
+# MixFile 2.0 (Windows Desktop · MyGo + Go)
 
-<!-- PROJECT LOGO -->
-<br />
-<div align="center">
-  <a href="https://github.com/InvertGeek/MixFile">
-    <img src="https://invertgeek.github.io/mixfile-doc/logo.png" alt="Logo" width="200" height="200">
-  </a>
+基于 [InvertGeek/MixFile](https://github.com/InvertGeek/MixFile) Fork 改造的 Windows 桌面版加密云盘，使用纯 Go 后端与 [MyGo](https://mygo.run/) 桌面前端（零 cgo，单文件交叉编译 Windows 产物），100% 兼容 MixFile 分享码、AES-GCM 加密分片、SHA-256 防篡改、WebDAV 与 `mixfile-scripts` 自定义 JS 线路。
 
-  <h1 align="center">MixFile</h1>
+## 主要改造与特性
 
-  <p align="center">
-    无限空间 · 不限速 · 加密储存  
-    <br />
-    <a href="https://github.com/InvertGeek/MixFile/releases">📦 已发布版本</a> •
-    <a href="https://invertgeek.github.io/mixfile-doc/help.html">📘 使用帮助</a> •
-    <a href="https://t.me/ivgeek">💬 TG 群</a>
-  </p>
-</div>
+- **一等公民自定义线路与高宽容度**：
+  - 自定义 HTTP 端点与自定义 JS 脚本（纯 Go `goja` 沙箱，兼容 `InvertGeek/mixfile-scripts`）默认享有与内置线路同等的 **AES-256-GCM 加密**、**SHA-256 分片防篡改**、**图像伪装头（GIF/PNG/JPEG/WebP）**、并发分片、指数退避重试、HTTP/SOCKS5 代理、宽容自签名 TLS 与多线路故障转移。
+  - **高宽容链接提取**：支持 JSONPath、正则、`Location` 响应头、纯文本直链以及针对非标准 JSON/转义斜杠/HTML 的自动 URL 扫描与模板重写。
+  - **一键回环测速**：加密上传 → 回读 → 去伪装头 → 解密 → SHA-256 校验端到端验证。
+- **修复上游合理 Issue**：
+  - `#16` 批量上传大量文件闪退：改为有界并发 worker 池 + `sync.Pool` 复用缓冲，峰值堆内存平稳。
+  - `#58` 多文件夹批量移动仅生效一个：实现原子级多文件 + 多目录 `BatchMove`。
+  - `#61` MD5 秒传去重：新增本地流式 MD5 索引，重复文件秒传复用分享码。
+  - `#46` 自定义下载路径：支持在设置中配置默认下载目录。
+  - `#13` / `#47` WebDAV 与账户数据备份：支持密码加密导出/恢复 `.mix_backup` 全量存档（含文件库、目录与自定义线路）。
+  - `#37` / `#45` / `#54` / `#56` AList 自定义线路与线路稳定性：内置 AList PUT、通用图床与 JS 脚本模板，并支持多线路优先级故障转移。
+- **性能优化**：
+  - 自研 64 位 `62^10` 批处理 Base62 编解码、缓存 AEAD 与 `sync.Pool` 零分配加解密路径、复用 `gzip.Writer/Reader` 索引序列化，以及 3 分片预取环形流式播放（完整支持 HTTP `Range` 进度条拖拽）。
+- **小清新商业风桌面界面**：
+  - 基于 MyGo WebView2 嵌入薄荷绿清新风前端，支持文件库管理、拖拽上传、分享码即时解析、在线音视频/图片加密预览、自定义线路管理与 WebDAV 一键挂载。
 
----
+## 快速构建
 
-## 📖 MixFile 介绍
+```bash
+# 运行测试与竞态检测
+go vet ./...
+go test -race -count=1 ./...
 
-**MixFile** 是一款可以上传加密文件并分享的安卓 APP。  
-支持本地加密上传、加密下载文件、在线播放加密视频。  
+# 运行性能基准对比
+go test -bench=. -benchmem ./internal/bench/...
 
-加密时会自动生成随机密钥进行加密，上传完成后，密钥、文件地址、文件大小等信息会附加在 **分享码** 中。  
-只需将分享码发送给他人，即可安全分享文件。
+# 交叉编译 Windows 64位桌面包（纯 Go，无需 cgo）
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=windowsgui" -o dist/MixFile.exe .
 
----
-
-## ⚙️ 功能特性
-
-- 🔐 **加密上传 / 下载**，支持批量分享文件  
-- 💾 **WebDav 支持**：可配合 Alist、RailDrive 等软件挂载为硬盘  
-- 🎬 **加密视频播放**：支持进度条切换，直接播放加密文件流  
-
----
-
-## 🛡️ 安全性
-
-- 使用 **AES-256** 算法加密，安全级别极高  
-- 文件在本地加密后上传，**服务端无法得知文件内容**
-
----
-
-## 🧱 防篡改机制
-
-- 每个文件分片均使用 **SHA256 哈希校验**  
-- 即使相同算法与密钥二次加密不同内容，也可检测篡改  
-- 一旦检测到修改，立即中断流量传输（包括视频播放）  
-- 保证同一分享码下的文件内容**完全一致、不可伪造**
-
----
-
-## 🧩 可拓展性
-
-支持 **JavaScript 自定义线路**，  
-编写脚本即可将任意图床或存储服务变为 MixFile 储存节点。
-
----
-
-## 🧱 相关项目
-
-| 模块 | 描述 | 仓库地址 |
-|------|------|----------|
-| **mixfile-core** | MixFile核心上传加密逻辑实现 | [GitHub](https://github.com/InvertGeek/mixfile-core) |
-| **mixfile-scripts** | JS 自定义线路脚本 | [GitHub](https://github.com/InvertGeek/mixfile-scripts) |
-| **mixfile-cli** | MixFile命令行端 | [GitHub](https://github.com/InvertGeek/mixfilecli) |
-| **mixfile-go** | 高性能MixFile解析服务器 | [GitHub](https://github.com/InvertGeek/mixfile-go) |
-| **mixfile-front** | MixFile网页端源码 | [GitHub](https://github.com/InvertGeek/mixfilefront) |
-| **MixMessage** | QQ/微信等平台加密聊天 | [GitHub](https://github.com/InvertGeek/MixMessage) |
-| **MixGram** | 基于 Git 的加密聊天 | [GitHub](https://github.com/InvertGeek/MixGram) |
-| **mixfileexamplejs** | HTTP 线路示例（旧版） | [GitHub](https://github.com/InvertGeek/mixfileexamplejs) |
-| **mixfile-alist** | 基于 Alist 的 HTTP 线路 | [GitHub](https://github.com/muxinxy/mixfile-alist) |
-
----
-
-## ⚠️ 注意事项
-
-- 安卓端默认使用**短分享码**，其中包含大量不可见字符  
-  - 在 Telegram / GitHub 发送时可能被过滤  
-  - **反馈问题请使用长分享码**
-- QQ / 微信等平台测试分享码不会被屏蔽  
-- WebDAV 数据与收藏文件分开存储，格式不同  
-  - 若要在 WebDAV 导入收藏：  
-    导出收藏文件后，通过 WebDAV 安卓端界面上传 `mix_list` 文件导入即可
-
----
-
-## 🧾 免责声明
-
-- ⚠️ 不能百分百保证文件永久有效，请自行备份重要文件。  
-- 🚫 请勿上传违反社会主义核心价值观的内容。  
-- 📚 本项目仅用于学习与技术交流，开发者不对使用者行为承担法律责任。
-
----
-
-## ⭐ Github Star
-
-[![Stargazers over time](https://starchart.cc/InvertGeek/MixFile.svg?variant=adaptive)](https://starchart.cc/InvertGeek/MixFile)
+# 无头/局域网服务模式运行
+./MixFile --headless --listen 0.0.0.0:4719
+```

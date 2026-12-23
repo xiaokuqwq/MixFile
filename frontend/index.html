@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MixFile — 清新加密云盘</title>
+  <link rel="stylesheet" href="tokens.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L3 7l9 5 9-5-9-5z"/><path d="M3 17l9 5 9-5"/><path d="M3 12l9 5 9-5"/>
+          </svg>
+        </div>
+        <span class="brand-title">MixFile</span>
+        <span class="brand-ver">2.0</span>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="library">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+          文件库
+        </button>
+        <button class="nav-item" data-view="transfer">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          上传与解析
+        </button>
+        <button class="nav-item" data-view="endpoints">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>
+          自定义线路
+        </button>
+        <button class="nav-item" data-view="webdav">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="2"/><rect x="2" y="14" width="20" height="6" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+          WebDAV 与备份
+        </button>
+        <button class="nav-item" data-view="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          设置
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="sidebarStatus">
+          <span class="status-dot" id="davDot"></span>
+          <span id="davStatusText">WebDAV 运行中</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <h1 class="page-title" id="pageTitle">文件库</h1>
+        <div class="topbar-actions" id="topbarActions">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" class="input" id="searchInput" placeholder="搜索文件名..." />
+          </div>
+          <button class="btn" id="btnNewFolder">新建文件夹</button>
+          <button class="btn btn-primary" id="btnQuickUpload">上传文件</button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <!-- 1. Library View -->
+        <section class="view active" id="view-library">
+          <div class="folder-bar" id="folderBar"></div>
+
+          <div class="batch-bar" id="batchBar">
+            <span id="batchCount" class="tabular">已选 0 项</span>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <select class="select" id="batchTargetFolder" style="width:160px;height:30px;padding:2px 8px;"></select>
+              <button class="btn btn-sm" id="btnBatchMove">批量移动</button>
+              <button class="btn btn-sm" id="btnBatchExport">导出分享列表</button>
+              <button class="btn btn-sm btn-danger" id="btnBatchDelete">删除所选</button>
+            </div>
+          </div>
+
+          <div class="surface">
+            <div class="table-wrap">
+              <table class="file-table">
+                <thead>
+                  <tr>
+                    <th style="width:36px;"><input type="checkbox" id="checkAll" aria-label="全选" /></th>
+                    <th>文件名</th>
+                    <th style="width:110px;">大小</th>
+                    <th style="width:130px;">目录</th>
+                    <th style="width:150px;">添加时间</th>
+                    <th style="width:185px;text-align:right;">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="fileTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">
+            <input type="file" id="mixListImportInput" accept=".mix_list,.json" hidden />
+            <button class="btn btn-sm" id="btnImportMixList">导入 .mix_list</button>
+            <button class="btn btn-sm" id="btnExportAllMixList">导出全部 .mix_list</button>
+          </div>
+        </section>
+
+        <!-- 2. Upload & Share Parse View -->
+        <section class="view" id="view-transfer">
+          <div class="grid-2">
+            <div class="surface surface-pad">
+              <div class="section-head">
+                <h2>加密上传</h2>
+                <span class="badge badge-mint">AES-256-GCM + SHA-256</span>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="uploadEndpointSelect">上传线路</label>
+                  <select class="select" id="uploadEndpointSelect"></select>
+                </div>
+                <div class="form-field">
+                  <label for="uploadFolderSelect">保存到目录</label>
+                  <select class="select" id="uploadFolderSelect"></select>
+                </div>
+              </div>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="点击或拖拽文件到此上传">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <div class="dropzone-title">拖拽任意文件到这里，或点击选择</div>
+                <p class="muted">支持多文件并行分片加密上传、自动图像伪装与 MD5 秒传</p>
+                <input type="file" id="fileInput" multiple hidden />
+              </div>
+
+              <div class="section-head" style="margin-top:20px;">
+                <h2>传输队列</h2>
+                <button class="btn btn-sm" id="btnClearTasks">清理已完成</button>
+              </div>
+              <div class="task-list" id="taskList"></div>
+            </div>
+
+            <div class="surface surface-pad">
+              <div class="section-head">
+                <h2>分享码解析</h2>
+                <span class="badge badge-sky">兼容长 / 短 mf://</span>
+              </div>
+              <div class="form-field">
+                <label for="shareCodeInput">粘贴 MixFile 分享码</label>
+                <textarea class="textarea" id="shareCodeInput" rows="4" placeholder="粘贴 mf://... 长分享码或隐形短分享码，自动去除多余空格与引号"></textarea>
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-primary" id="btnParseShare">解析分享码</button>
+                <button class="btn" id="btnClearShare">清空</button>
+              </div>
+
+              <div id="shareResultBox" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--border-default);">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                  <strong id="srName" style="font-size:15px;"></strong>
+                  <span id="srSize" class="badge badge-mint tabular"></span>
+                </div>
+                <p class="muted" id="srMeta" style="margin:0 0 14px;"></p>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                  <button class="btn btn-primary btn-sm" id="btnSharePreview">在线预览</button>
+                  <button class="btn btn-sm" id="btnShareDownload">下载到本地</button>
+                  <button class="btn btn-sm" id="btnShareSave">收藏到文件库</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Custom Endpoints View -->
+        <section class="view" id="view-endpoints">
+          <div class="section-head">
+            <div>
+              <h2>自定义线路管理</h2>
+              <p class="muted" style="margin:2px 0 0;">所有自定义 HTTP / JS 线路默认享有 AES-256 加密、SHA-256 防篡改、图像伪装、多线路故障转移与高宽容链接提取</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-sm" data-tpl="tpl-image-host">+ 通用图床模板</button>
+              <button class="btn btn-sm" data-tpl="tpl-alist">+ AList 模板</button>
+              <button class="btn btn-sm" data-tpl="tpl-js-script">+ JS 脚本模板</button>
+              <button class="btn btn-primary btn-sm" id="btnNewEndpoint">新建线路</button>
+            </div>
+          </div>
+
+          <div class="ep-list" id="endpointList"></div>
+
+          <!-- Endpoint Editor -->
+          <div class="surface surface-pad" id="endpointEditor" style="display:none;margin-top:20px;">
+            <div class="section-head">
+              <h2 id="epEditorTitle">编辑自定义线路</h2>
+              <button class="btn btn-sm" id="btnCloseEpEditor">收起</button>
+            </div>
+            <input type="hidden" id="epId" />
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epName">线路名称</label>
+                <input class="input" id="epName" placeholder="例如：我的 Lsky 图床 / AList 节点" />
+              </div>
+              <div class="form-field">
+                <label for="epType">端点模式</label>
+                <select class="select" id="epType">
+                  <option value="http">可视化 HTTP 接口（高宽容）</option>
+                  <option value="js">自定义 JS 脚本（兼容 mixfile-scripts）</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epDisguise">图像伪装头</label>
+                <select class="select" id="epDisguise">
+                  <option value="gif">GIF 伪装（43B，图床兼容最佳）</option>
+                  <option value="png">PNG 伪装（67B）</option>
+                  <option value="jpeg">JPEG 伪装（107B）</option>
+                  <option value="webp">WebP 伪装（44B）</option>
+                  <option value="none">不添加伪装头（直传密文）</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="epChunkKB">分片大小 (KB) / 并发数</label>
+                <div style="display:flex;gap:8px;">
+                  <input class="input tabular" id="epChunkKB" type="number" value="1024" min="64" max="20480" />
+                  <input class="input tabular" id="epConcurrency" type="number" value="6" min="1" max="32" style="width:90px;" />
+                </div>
+              </div>
+            </div>
+
+            <div id="epHttpFields">
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epUploadURL">上传接口 URL</label>
+                  <input class="input" id="epUploadURL" placeholder="https://example.com/api/upload" />
+                </div>
+                <div class="form-field">
+                  <label for="epMethod">请求方式 / 表单模式</label>
+                  <div style="display:flex;gap:8px;">
+                    <select class="select" id="epMethod"><option value="POST">POST</option><option value="PUT">PUT</option></select>
+                    <select class="select" id="epBodyMode"><option value="multipart">Multipart 表单</option><option value="raw">Raw 二进制体</option></select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epFileField">文件字段名 / 伪装文件名</label>
+                  <div style="display:flex;gap:8px;">
+                    <input class="input" id="epFileField" value="file" placeholder="file" />
+                    <input class="input" id="epFileName" value="1.gif" placeholder="1.gif" />
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="epJsonPath">返回链接 JSON 路径（留空则自动扫描）</label>
+                  <input class="input" id="epJsonPath" placeholder="如 data.links.url 或 files.0.url" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epRegex">正则提取（可选）</label>
+                  <input class="input" id="epRegex" placeholder="如 https://cdn\.example\.com/[^&quot;]+" />
+                </div>
+                <div class="form-field">
+                  <label for="epUrlTpl">链接重写模板（可选）</label>
+                  <input class="input" id="epUrlTpl" placeholder="如 https://proxy.example/{{url}}" />
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="epHeaders">自定义请求头（JSON 对象，如 Cookie / Authorization）</label>
+                <textarea class="textarea" id="epHeaders" rows="2" placeholder='{"Authorization": "Bearer xxx"}'></textarea>
+              </div>
+            </div>
+
+            <div id="epJsFields" style="display:none;">
+              <div class="form-field">
+                <label for="epScript">JS 上传脚本（兼容 InvertGeek/mixfile-scripts：IMAGE_DATA, request, setReferer, print）</label>
+                <textarea class="textarea" id="epScript" rows="9"></textarea>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epReferer">下载 Referer（防盗链图床必填）</label>
+                <input class="input" id="epReferer" placeholder="https://example.com/" />
+              </div>
+              <div class="form-field">
+                <label for="epProxy">独立代理（HTTP / SOCKS5，留空走全局）</label>
+                <input class="input" id="epProxy" placeholder="socks5://127.0.0.1:7890" />
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:18px;margin:8px 0 16px;">
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEncrypt" checked /> 启用 AES-256-GCM 加密与 SHA-256 防篡改</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epAutoExtract" checked /> 高宽容自动提取响应 URL</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epStripQuery" /> 去除返回链接查询参数</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epInsecureTLS" /> 宽容自签名 TLS 证书</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEnabled" checked /> 启用该线路</label>
+            </div>
+
+            <div style="display:flex;gap:10px;">
+              <button class="btn btn-primary" id="btnSaveEndpoint">保存线路</button>
+              <button class="btn" id="btnTestEditorEndpoint">测试当前配置</button>
+            </div>
+            <div id="epEditorTestOut" style="display:none;"></div>
+          </div>
+        </section>
+
+        <!-- 4. WebDAV & Backup View -->
+        <section class="view" id="view-webdav">
+          <div class="grid-2">
+            <div class="surface surface-pad">
+              <div class="section-head">
+                <h2>本地 WebDAV 挂载服务</h2>
+                <span class="badge badge-mint" id="davBadge">已开启</span>
+              </div>
+              <p class="muted" style="margin-top:0;">可直接配合 Windows 资源管理器、RaiDrive、Alist 挂载为本地磁盘，支持在线拖拽上传与视频流播放。</p>
+              <div class="form-field">
+                <label>挂载地址</label>
+                <div style="display:flex;gap:8px;">
+                  <div class="code-box" id="davUrlBox" style="flex:1;">http://127.0.0.1:4719/webdav/</div>
+                  <button class="btn" id="btnCopyDavUrl">复制</button>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="davUser">鉴权用户名（留空免密）</label>
+                  <input class="input" id="davUser" placeholder="可选" />
+                </div>
+                <div class="form-field">
+                  <label for="davPass">鉴权密码</label>
+                  <input class="input" id="davPass" type="password" placeholder="可选" />
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-top:10px;">
+                <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="davEnabled" checked /> 启用 WebDAV 服务</label>
+                <button class="btn btn-primary" id="btnSaveDav">保存 WebDAV 配置</button>
+              </div>
+            </div>
+
+            <div class="surface surface-pad">
+              <div class="section-head">
+                <h2>加密数据备份与恢复</h2>
+                <span class="badge badge-sky">AES-256 加密存档</span>
+              </div>
+              <p class="muted" style="margin-top:0;">一键将全部文件库、目录结构与自定义线路加密导出为 <code>.mix_backup</code>，换机或重装零丢失（对应 Issue #13 / #47）。</p>
+              <div class="form-field">
+                <label for="backupPass">备份加密密码</label>
+                <input class="input" id="backupPass" type="password" placeholder="输入用于加密/解密备份的密码" />
+              </div>
+              <div style="display:flex;gap:10px;margin-top:14px;">
+                <button class="btn btn-primary" id="btnExportBackup">导出加密备份</button>
+                <input type="file" id="backupImportInput" accept=".mix_backup" hidden />
+                <button class="btn" id="btnImportBackup">导入备份恢复</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Settings View -->
+        <section class="view" id="view-settings">
+          <div class="surface surface-pad" style="max-width:720px;">
+            <div class="section-head">
+              <h2>常规与传输设置</h2>
+            </div>
+            <div class="form-field">
+              <label for="setDownloadDir">默认下载保存目录（对应 Issue #46）</label>
+              <input class="input" id="setDownloadDir" placeholder="例如 C:\Users\You\Downloads\MixFile" />
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="setChunkKB">默认分片大小 (KB)</label>
+                <input class="input tabular" id="setChunkKB" type="number" min="64" max="20480" />
+              </div>
+              <div class="form-field">
+                <label for="setConcurrency">默认并行上传线程数</label>
+                <input class="input tabular" id="setConcurrency" type="number" min="1" max="32" />
+              </div>
+            </div>
+            <div class="form-row">
+              <div class="form-field">
+                <label for="setProxy">全局代理地址（HTTP / SOCKS5）</label>
+                <input class="input" id="setProxy" placeholder="socks5://127.0.0.1:7890" />
+              </div>
+              <div class="form-field">
+                <label for="setPort">本地服务端口（重启生效）</label>
+                <input class="input tabular" id="setPort" type="number" min="1024" max="65535" />
+              </div>
+            </div>
+            <div class="switch-row">
+              <div>
+                <strong>启用 MD5 秒传去重（对应 Issue #61）</strong>
+                <div class="muted">上传本地文件时若文件库已有相同 MD5，直接秒传复用分享码</div>
+              </div>
+              <input type="checkbox" id="setDedup" />
+            </div>
+            <div class="switch-row">
+              <div>
+                <strong>默认复制隐形短分享码</strong>
+                <div class="muted">关闭则默认复制标准长分享码 mf://...</div>
+              </div>
+              <input type="checkbox" id="setShortDefault" />
+            </div>
+            <div style="margin-top:18px;">
+              <button class="btn btn-primary" id="btnSaveSettings">保存设置</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Inline Encrypted Preview Drawer -->
+  <div class="drawer-backdrop" id="previewDrawer">
+    <div class="drawer">
+      <div class="section-head">
+        <h2 id="previewTitle">文件预览</h2>
+        <button class="btn btn-sm" id="btnClosePreview">关闭</button>
+      </div>
+      <div class="preview-stage" id="previewStage"></div>
+      <div class="form-field">
+        <label>标准分享码</label>
+        <div class="code-box" id="previewCodeBox"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <button class="btn btn-primary" id="btnPreviewDownload">下载到本地</button>
+        <button class="btn" id="btnPreviewCopyLong">复制长分享码</button>
+        <button class="btn" id="btnPreviewCopyShort">复制短分享码</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toastWrap"></div>
+  <script src="app.js"></script>
+</body>
+</html>
