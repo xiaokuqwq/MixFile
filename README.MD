@@ -1,6 +1,6 @@
 # MixFile 2.0 (Windows Desktop · MyGo + Go)
 
-基于 [InvertGeek/MixFile](https://github.com/InvertGeek/MixFile) Fork 改造的 Windows 桌面版加密云盘，使用纯 Go 后端与 [MyGo](https://mygo.run/) 桌面前端（零 cgo，单文件交叉编译 Windows 产物），100% 兼容 MixFile 分享码、AES-GCM 加密分片、SHA-256 防篡改、WebDAV 与 `mixfile-scripts` 自定义 JS 线路。
+基于 [InvertGeek/MixFile](https://github.com/InvertGeek/MixFile) Fork 改造的 Windows / macOS 桌面版加密云盘，使用纯 Go 后端与 [MyGo](https://mygo.run/) 桌面前端（零 cgo，单文件交叉编译 Windows 产物），100% 兼容 MixFile 分享码、AES-GCM 加密分片、SHA-256 防篡改、WebDAV 与 `mixfile-scripts` 自定义 JS 线路。
 
 ## 主要改造与特性
 
@@ -36,3 +36,9 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=wi
 # 无头/局域网服务模式运行
 ./MixFile --headless --listen 0.0.0.0:4719
 ```
+
+### macOS 运行说明
+
+- Apple Silicon (M1/M2/M3/M4)：解压 `MixFile-macos-arm64.zip`，将 `MixFile.app` 拖入应用程序或直接打开。
+- Intel Mac：解压 `MixFile-macos-amd64.zip`。
+- 因安装包未做 Apple 公证签名，首次打开若提示无法验证开发者，请在终端执行：`xattr -cr MixFile.app` 后再打开。
