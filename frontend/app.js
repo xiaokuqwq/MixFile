@@ -422,10 +422,8 @@ function renderEndpointCard(ep) {
     '<div class="ep-meta">' +
     '<div class="ep-name-line">' +
     '<span class="ep-name">' + escHtml(ep.name) + "</span>" +
-    (ep.builtin ? '<span class="badge badge-mint">内置</span>' : '<span class="badge badge-sky">' + ep.type.toUpperCase() + "</span>") +
     (ep.encrypt ? '<span class="badge badge-mint">AES-256</span>' : "") +
-    (ep.enabled ? '<span class="badge badge-success">启用</span>' : '<span class="badge">停用</span>') +
-    "</div>" +
+        "</div>" +
     '<div class="ep-url">' + escHtml(ep.type === "js" ? "JS 脚本" : ep.upload_url || "-") + "</div>" +
     '<div class="ep-test-slot" id="test-slot-' + escHtml(ep.id) + '"></div>' +
     "</div>" +
@@ -575,7 +573,6 @@ async function loadSettings() {
     $("#davEnabled").checked = !!st.webdav_enabled;
     $("#davUser").value = st.webdav_user || "";
     $("#davPass").value = st.webdav_pass || "";
-    $("#davBadge").textContent = st.webdav_enabled ? "已开启" : "已关闭";
     $("#davDot").classList.toggle("off", !st.webdav_enabled);
     $("#davStatusText").textContent = st.webdav_enabled ? "WebDAV 运行中" : "WebDAV 已关闭";
 
