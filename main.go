@@ -61,7 +61,7 @@ func main() {
 			Height:          760,
 			MinWidth:        880,
 			MinHeight:       600,
-			BackgroundColor: "#F4FAF8",
+			BackgroundColor: "#fcfcfb",
 			URL:             "http://" + addr + "/",
 		})
 	})

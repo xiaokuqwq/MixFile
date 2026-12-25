@@ -1,70 +1,98 @@
-/* MixFile Design Tokens — Three-Layer Architecture (Primitive -> Semantic -> Component) */
+/* MixFile Design Tokens — mapped onto Open Claude UI (CDS) semantic tokens.
+   Source: Caho1/open-claude-ui code-examples/cds-theme.css (MIT). Values resolved
+   for light mode; component styles read only the semantic layer below. */
 :root {
-  /* 1. Primitive Tokens */
-  --mint-50: #F4FAF8;
-  --mint-100: #E6F4F0;
-  --mint-200: #C8EAE2;
-  --mint-500: #0F9D8A;
-  --mint-600: #0B7F70;
-  --mint-700: #096458;
+  --cds-theme-api: 1;
 
-  --slate-0: #FFFFFF;
-  --slate-50: #F7FAFA;
-  --slate-100: #EDF4F2;
-  --slate-200: #DCE8E5;
-  --slate-300: #C4D6D2;
-  --slate-500: #516B67;
-  --slate-700: #26403C;
-  --slate-900: #132A27;
+  /* CDS primitives (light) */
+  --cds-gray-0: #fff;
+  --cds-gray-10: #fcfcfb;
+  --cds-gray-20: #f9f9f7;
+  --cds-gray-30: #f6f6f4;
+  --cds-gray-40: #f3f3f0;
+  --cds-gray-50: #f0efec;
+  --cds-gray-100: #e1e0d9;
+  --cds-gray-200: #c3c2b7;
+  --cds-gray-400: #898781;
+  --cds-gray-600: #52514e;
+  --cds-gray-900: #0b0b0b;
+  --cds-neutral-900: var(--cds-gray-900);
+  --cds-alpha-1: hsl(from var(--cds-neutral-900) h s l / 5%);
+  --cds-alpha-2: hsl(from var(--cds-neutral-900) h s l / 10%);
+  --cds-alpha-3: hsl(from var(--cds-neutral-900) h s l / 20%);
 
-  --sky-100: #E8F2FF;
-  --sky-600: #2563EB;
-  --amber-100: #FEF3C7;
-  --amber-600: #B45309;
-  --red-100: #FEE2E2;
-  --red-600: #DC2626;
-  --emerald-100: #DCFCE7;
-  --emerald-700: #15803D;
+  --brand: #c6613f;
+  --cds-clay: #d97757;
+  --cds-clay-hover: #cc5a36;
+  --cds-clay-light: #fbf3ef;
 
-  /* 2. Semantic Tokens */
-  --bg-canvas: var(--mint-50);
-  --bg-sidebar: var(--slate-100);
-  --bg-surface: var(--slate-0);
-  --bg-subtle: var(--slate-50);
-  --bg-hover: var(--mint-100);
+  /* CDS surfaces */
+  --cds-surface-0: var(--cds-gray-20);
+  --cds-surface-1: var(--cds-gray-10);
+  --cds-surface-2: var(--cds-gray-0);
 
-  --text-primary: var(--slate-900);
-  --text-secondary: var(--slate-700);
-  --text-muted: var(--slate-500);
-  --text-on-primary: var(--slate-0);
+  /* CDS text, border, fill */
+  --cds-text-primary: var(--cds-gray-900);
+  --cds-text-secondary: var(--cds-gray-600);
+  --cds-gray-500: #6d6b67;
+  --cds-text-muted: var(--cds-gray-500); /* gray-400 (#898781) is 3.5:1 on these surfaces; gray-500 keeps small labels >= 4.5:1 */
+  --cds-border: var(--cds-alpha-2);
+  --cds-border-strong: var(--cds-alpha-3);
+  --cds-fill-ghost-hover: var(--cds-alpha-1);
+  --cds-fill-ghost-selected: var(--cds-alpha-2);
+  --cds-fill-secondary: var(--cds-alpha-1);
+  --cds-fill-secondary-hover: var(--cds-alpha-2);
 
-  --border-default: var(--slate-200);
-  --border-strong: var(--slate-300);
+  /* CDS elevation, focus, radii, motion */
+  --cds-shadow-sm: 0 1px 2px 0 hsl(from var(--cds-gray-900) h s l / 6%), 0 2px 8px 0 hsl(from var(--cds-gray-900) h s l / 8%);
+  --cds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08);
+  --cds-focus-shadow: inset 0 0 0 1px var(--cds-surface-1), 0 0 0 1.5px var(--cds-clay), 0 0 6px 1px rgba(217, 119, 87, 0.25);
+  --cds-radius: 8px;
+  --radius-card: 12px;
+  --cds-radius-dialog: 16px;
+  --cds-dur-snap: 0.12s;
+  --cds-dur-base: 0.2s;
+  --cds-ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --cds-btn-spring: linear(0, .2459, .6526, .9468, 1.0764, 1.0915, 1.0585, 1.0219, .9993, .9914, .9921, .9957, .9988, 1.0004, 1);
 
-  --color-primary: var(--mint-500);
-  --color-primary-hover: var(--mint-600);
-  --color-primary-soft: var(--mint-100);
-  --color-info-soft: var(--sky-100);
-  --color-info: var(--sky-600);
-  --color-warn-soft: var(--amber-100);
-  --color-warn: var(--amber-600);
-  --color-danger-soft: var(--red-100);
-  --color-danger: var(--red-600);
-  --color-success-soft: var(--emerald-100);
-  --color-success: var(--emerald-700);
+  /* MixFile semantic aliases -> CDS */
+  --bg-canvas: var(--cds-surface-1);
+  --bg-sidebar: var(--cds-surface-0);
+  --bg-surface: var(--cds-surface-2);
+  --bg-subtle: var(--cds-gray-20);
+  --bg-hover: var(--cds-fill-ghost-hover);
 
-  /* 3. Component Tokens */
-  --font-sans: "Inter", "PingFang SC", "Microsoft YaHei UI", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", ui-monospace, monospace;
+  --text-primary: var(--cds-text-primary);
+  --text-secondary: var(--cds-text-secondary);
+  --text-muted: var(--cds-text-muted);
+  --text-on-primary: #ffffff;
+
+  --border-default: var(--cds-border);
+  --border-strong: var(--cds-border-strong);
+
+  --color-primary: var(--brand);
+  --color-primary-hover: #b3562f;
+  --color-primary-soft: var(--cds-clay-light);
+  --color-info-soft: #e8f0fb;
+  --color-info: #184f95;
+  --color-warn-soft: #f8efdc;
+  --color-warn: #9a6412;
+  --color-danger-soft: #fbe9e7;
+  --color-danger: #c0392b;
+  --color-success-soft: #e6f2e6;
+  --color-success: #3d7a3a;
+
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Code", monospace;
 
   --sidebar-width: 224px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
+  --radius-sm: var(--cds-radius);
+  --radius-md: var(--radius-card);
+  --radius-lg: var(--cds-radius-dialog);
   --radius-pill: 999px;
 
-  --shadow-sm: 0 1px 2px rgba(19, 42, 39, 0.04);
-  --shadow-md: 0 6px 20px rgba(19, 42, 39, 0.06);
-  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --transition-fast: 160ms var(--ease-out);
+  --shadow-sm: var(--cds-shadow-sm);
+  --shadow-md: var(--cds-shadow-popover);
+  --ease-out: var(--cds-ease-out);
+  --transition-fast: var(--cds-dur-snap) var(--cds-ease-out);
 }
