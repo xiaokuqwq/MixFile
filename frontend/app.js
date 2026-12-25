@@ -949,4 +949,325 @@ function init() {
   if (h && VIEW_TITLES[h]) switchView(h);
 }
 
+
+// ==========================================================================
+// CDS custom dropdown (replaces native <select> popups), procedural UI sounds,
+// keyboard shortcuts, WebKit IME guard, preview zoom.
+// ==========================================================================
+
+// --- WebKit 500ms post-composition guard (manual ch.03 / ch.08) ---
+let cdsLastCompositionEnd = -Infinity;
+document.addEventListener("compositionend", (e) => { cdsLastCompositionEnd = e.timeStamp; }, true);
+function cdsIsComposing(e) {
+  if (e.isComposing || e.keyCode === 229) return true;
+  const webkit = /Apple/.test(navigator.vendor || "");
+  if (webkit && (e.key === "Enter" || e.key === "Escape") && Math.abs(e.timeStamp - cdsLastCompositionEnd) < 500) {
+    cdsLastCompositionEnd = -Infinity;
+    return true;
+  }
+  return false;
+}
+
+// --- Procedural Web Audio sounds (manual ch.05 / ch.07: oscillator synthesis, ~30% ceiling, kept subtle) ---
+const SFX_KEY = "mixfile-sfx";
+const sfx = {
+  ctx: null,
+  enabled() { try { return localStorage.getItem(SFX_KEY) !== "off"; } catch { return true; } },
+  unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx) { try { this.ctx = new AC(); } catch { this.ctx = null; } }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+  },
+  tone(freq, start, dur, peak, type = "sine", endFreq) {
+    const ctx = this.ctx;
+    const t = ctx.currentTime + start;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, t + dur);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(peak, t + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  },
+  play(kind) {
+    if (!this.enabled()) return;
+    this.unlock();
+    if (!this.ctx || this.ctx.state !== "running") return;
+    try {
+      if (kind === "done") { this.tone(660, 0, 0.16, 0.07); this.tone(880, 0.09, 0.26, 0.06); }
+      else if (kind === "tick") { this.tone(520, 0, 0.09, 0.045, "triangle"); }
+      else if (kind === "error") { this.tone(320, 0, 0.26, 0.07, "sine", 180); }
+      else if (kind === "toggle") { this.tone(740, 0, 0.05, 0.03, "triangle"); }
+    } catch {}
+  },
+};
+document.addEventListener("pointerdown", () => sfx.unlock(), { capture: true, passive: true });
+document.addEventListener("keydown", () => sfx.unlock(), { capture: true, passive: true });
+
+// Sound hooks ride on toast(): completion / copy / error messages already flow through it.
+const cdsBaseToast = toast;
+toast = function (msg, isErr = false) {
+  const m = String(msg || "");
+  if (isErr || /失败/.test(m)) sfx.play("error");
+  else if (/^已复制/.test(m)) sfx.play("tick");
+  else if (/^(上传完成|已保存|已存入|已导入|已恢复|移动成功|已创建)/.test(m)) sfx.play("done");
+  return cdsBaseToast(msg, isErr);
+};
+
+function initSfxSetting() {
+  const box = $("#setSfx");
+  if (!box) return;
+  box.checked = sfx.enabled();
+  box.onchange = () => {
+    try { localStorage.setItem(SFX_KEY, box.checked ? "on" : "off"); } catch {}
+    if (box.checked) sfx.play("toggle");
+  };
+}
+
+// --- CDS dropdown ---
+const cdsSelects = [];
+let cdsOpen = null;
+const CDS_CHECK = '<svg class="cds-select-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l3 3 6-6.5"/></svg>';
+
+function enhanceSelect(sel) {
+  if (sel.dataset.cdsEnhanced) return;
+  sel.dataset.cdsEnhanced = "1";
+  const wrap = document.createElement("div");
+  wrap.className = "cds-select" + (sel.id === "batchTargetFolder" ? " compact" : "");
+  sel.parentNode.insertBefore(wrap, sel);
+  wrap.appendChild(sel);
+  sel.classList.add("cds-select-native");
+  sel.tabIndex = -1;
+  sel.setAttribute("aria-hidden", "true");
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "cds-select-btn";
+  btn.id = sel.id + "Btn";
+  btn.setAttribute("aria-haspopup", "listbox");
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = '<span class="cds-select-label"></span><svg class="cds-select-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>';
+  wrap.appendChild(btn);
+  const label = document.querySelector('label[for="' + sel.id + '"]');
+  if (label) {
+    label.htmlFor = btn.id;
+    btn.setAttribute("aria-labelledby", "");
+    if (!label.id) label.id = sel.id + "Label";
+    btn.setAttribute("aria-labelledby", label.id);
+  }
+  const ui = { sel, wrap, btn, pop: null, active: -1 };
+  cdsSelects.push(ui);
+  const sync = () => {
+    const opt = sel.options[sel.selectedIndex];
+    btn.querySelector(".cds-select-label").textContent = opt ? opt.textContent : "";
+    btn.disabled = sel.disabled;
+    if (ui.pop && !ui.pop.hidden) renderPop(ui);
+  };
+  ui.sync = sync;
+  new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true, characterData: true });
+  sel.addEventListener("change", sync);
+  btn.addEventListener("click", () => (cdsOpen === ui ? closePop(true) : openPop(ui)));
+  btn.addEventListener("keydown", (e) => onBtnKey(ui, e));
+  sync();
+}
+
+// Programmatic .value / .selectedIndex writes do not fire events; mirror them to the button label.
+for (const prop of ["value", "selectedIndex"]) {
+  const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+  Object.defineProperty(HTMLSelectElement.prototype, prop, {
+    configurable: true,
+    enumerable: d.enumerable,
+    get() { return d.get.call(this); },
+    set(v) {
+      d.set.call(this, v);
+      const ui = cdsSelects.find((u) => u.sel === this);
+      if (ui) ui.sync();
+    },
+  });
+}
+
+function renderPop(ui) {
+  const pop = ui.pop;
+  pop.innerHTML = "";
+  Array.from(ui.sel.options).forEach((o, i) => {
+    const el = document.createElement("div");
+    el.className = "cds-select-opt";
+    el.id = ui.sel.id + "Opt" + i;
+    el.setAttribute("role", "option");
+    el.setAttribute("aria-selected", i === ui.sel.selectedIndex ? "true" : "false");
+    if (o.disabled) el.setAttribute("aria-disabled", "true");
+    const t = document.createElement("span");
+    t.textContent = o.textContent;
+    el.appendChild(t);
+    el.insertAdjacentHTML("beforeend", CDS_CHECK);
+    el.addEventListener("pointermove", () => setActive(ui, i));
+    el.addEventListener("click", () => choose(ui, i));
+    pop.appendChild(el);
+  });
+  setActive(ui, ui.active >= 0 ? ui.active : ui.sel.selectedIndex);
+}
+
+function setActive(ui, i) {
+  const opts = ui.pop.querySelectorAll(".cds-select-opt");
+  if (!opts.length) return;
+  i = Math.max(0, Math.min(opts.length - 1, i));
+  ui.active = i;
+  opts.forEach((o, k) => o.classList.toggle("active", k === i));
+  ui.btn.setAttribute("aria-activedescendant", opts[i].id);
+  opts[i].scrollIntoView({ block: "nearest" });
+}
+
+function placePop(ui) {
+  const r = ui.btn.getBoundingClientRect();
+  const pop = ui.pop;
+  pop.style.minWidth = Math.max(r.width, 140) + "px";
+  pop.style.left = "0px";
+  pop.style.top = "0px";
+  const pw = pop.offsetWidth;
+  const ph = pop.offsetHeight;
+  let left = Math.min(r.left, window.innerWidth - pw - 8);
+  let top = r.bottom + 4;
+  pop.classList.remove("above");
+  if (top + ph > window.innerHeight - 8) {
+    if (r.top - 4 - ph > 8) {
+      top = r.top - 4 - ph;
+      pop.classList.add("above");
+    } else {
+      top = window.innerHeight - 8 - ph;
+    }
+  }
+  pop.style.left = Math.max(8, left) + "px";
+  pop.style.top = Math.max(8, top) + "px";
+}
+
+function openPop(ui) {
+  if (ui.btn.disabled) return;
+  if (cdsOpen) closePop(false);
+  if (!ui.pop) {
+    ui.pop = document.createElement("div");
+    ui.pop.className = "cds-select-pop";
+    ui.pop.setAttribute("role", "listbox");
+    ui.pop.hidden = true;
+    document.body.appendChild(ui.pop);
+  }
+  ui.active = -1;
+  ui.pop.hidden = false;
+  renderPop(ui);
+  placePop(ui);
+  ui.btn.setAttribute("aria-expanded", "true");
+  cdsOpen = ui;
+  sfx.play("toggle");
+}
+
+function closePop(refocus) {
+  if (!cdsOpen) return;
+  const ui = cdsOpen;
+  cdsOpen = null;
+  ui.pop.hidden = true;
+  ui.btn.setAttribute("aria-expanded", "false");
+  ui.btn.removeAttribute("aria-activedescendant");
+  if (refocus) ui.btn.focus({ preventScroll: true });
+}
+
+function choose(ui, i) {
+  const o = ui.sel.options[i];
+  if (!o || o.disabled) return;
+  const changed = ui.sel.selectedIndex !== i;
+  ui.sel.selectedIndex = i;
+  ui.sync();
+  closePop(true);
+  if (changed) {
+    ui.sel.dispatchEvent(new Event("input", { bubbles: true }));
+    ui.sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+}
+
+function onBtnKey(ui, e) {
+  if (cdsIsComposing(e)) return;
+  const open = cdsOpen === ui;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (!open) return openPop(ui);
+    setActive(ui, ui.active + (e.key === "ArrowDown" ? 1 : -1));
+  } else if (e.key === "Home" && open) {
+    e.preventDefault(); setActive(ui, 0);
+  } else if (e.key === "End" && open) {
+    e.preventDefault(); setActive(ui, ui.sel.options.length - 1);
+  } else if ((e.key === "Enter" || e.key === " ") && open) {
+    e.preventDefault(); choose(ui, ui.active);
+  } else if (e.key === "Escape" && open) {
+    e.preventDefault(); e.stopPropagation(); closePop(true);
+  } else if (e.key === "Tab" && open) {
+    closePop(false);
+  }
+}
+
+document.addEventListener("pointerdown", (e) => {
+  if (cdsOpen && !cdsOpen.pop.contains(e.target) && !cdsOpen.btn.contains(e.target)) closePop(false);
+}, true);
+window.addEventListener("resize", () => closePop(false));
+document.addEventListener("scroll", (e) => {
+  if (!cdsOpen || (e.target instanceof Node && cdsOpen.pop.contains(e.target))) return;
+  const b = cdsOpen.btn.getBoundingClientRect();
+  if (b.bottom < 0 || b.top > window.innerHeight) closePop(false);
+  else placePop(cdsOpen);
+}, true);
+
+function initCdsSelects() {
+  document.querySelectorAll("select").forEach(enhanceSelect);
+}
+
+// --- Keyboard shortcuts: Ctrl/Cmd+K or "/" focuses library search; Escape clears it ---
+function initSearchShortcuts() {
+  const input = $("#searchInput");
+  if (!input) return;
+  document.addEventListener("keydown", (e) => {
+    if (cdsIsComposing(e)) return;
+    const mod = (e.metaKey || e.ctrlKey) && !e.altKey && (e.key === "k" || e.key === "K");
+    const slash = e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey &&
+      !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") && !document.activeElement?.isContentEditable;
+    if (!mod && !slash) return;
+    e.preventDefault();
+    if (cdsOpen) closePop(false);
+    switchView("library");
+    input.focus({ preventScroll: true });
+    input.select();
+  });
+  input.addEventListener("keydown", (e) => {
+    if (cdsIsComposing(e)) return;
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      if (input.value) {
+        input.value = "";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      } else {
+        input.blur();
+      }
+    }
+  });
+}
+
+// --- Preview image click zoom (manual ch.05 lightbox zoom, restrained) ---
+function initPreviewZoom() {
+  const stage = $("#previewStage");
+  if (!stage) return;
+  stage.addEventListener("click", (e) => {
+    if (e.target.tagName === "IMG") e.target.classList.toggle("zoomed");
+  });
+}
+
+const cdsBaseInit = init;
+init = function () {
+  cdsBaseInit();
+  initCdsSelects();
+  initSfxSetting();
+  initSearchShortcuts();
+  initPreviewZoom();
+};
+
 init();

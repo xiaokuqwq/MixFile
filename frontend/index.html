@@ -74,7 +74,7 @@
         </div>
       </header>
 
-      <main class="workspace">
+      <main class="workspace" data-cds-scroll-fade="vertical">
         <!-- 1. Library View -->
         <section class="view active" id="view-library">
           <div class="breadcrumb-bar">
@@ -386,6 +386,10 @@
               <span>默认复制短分享码</span>
               <input type="checkbox" id="setShortDefault" />
             </div>
+            <div class="switch-row">
+              <span>提示音效</span>
+              <input type="checkbox" id="setSfx" />
+            </div>
             <div style="margin-top:18px;">
               <button class="btn btn-primary" id="btnSaveSettings">保存</button>
             </div>
@@ -397,7 +401,7 @@
 
   <!-- Inline Encrypted Preview Drawer -->
   <div class="drawer-backdrop" id="previewDrawer">
-    <div class="drawer">
+    <div class="drawer" data-cds-scroll-fade="vertical">
       <div class="section-head">
         <h2 id="previewTitle">预览</h2>
         <button class="btn btn-sm" id="btnClosePreview">关闭</button>
