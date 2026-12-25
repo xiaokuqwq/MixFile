@@ -151,11 +151,13 @@
               </div>
               <div class="form-field">
                 <label for="shareCodeInput">分享码</label>
-                <div class="composer"><textarea class="textarea" id="shareCodeInput" rows="4" placeholder="mf://..."></textarea></div>
-              </div>
-              <div style="display:flex;gap:8px;">
-                <button class="btn btn-primary" id="btnParseShare">解析</button>
-                <button class="btn" id="btnClearShare">清空</button>
+                <div class="composer">
+                  <textarea class="textarea" id="shareCodeInput" rows="4" placeholder="mf://..."></textarea>
+                  <div class="composer-bar">
+                    <button class="btn btn-sm" id="btnClearShare">清空</button>
+                    <button class="btn btn-primary btn-sm composer-send" id="btnParseShare">解析</button>
+                  </div>
+                </div>
               </div>
 
               <div id="shareResultBox" style="display:none;margin-top:18px;padding-top:16px;border-top:1px solid var(--border-default);">

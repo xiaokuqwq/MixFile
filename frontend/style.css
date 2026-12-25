@@ -1384,3 +1384,54 @@ input[type="checkbox"] {
 .theme-btn[aria-pressed="true"]:focus-visible {
   box-shadow: var(--cds-focus-shadow);
 }
+
+/* Claude composer card: warm-white 16px surface, hairline, action anchored inside */
+.search-box .input {
+  border-radius: var(--cds-radius-composer);
+}
+.composer {
+  background: var(--bg-surface);
+  border: 0.5px solid var(--cds-border);
+  padding: 8px 8px 8px 10px;
+}
+.composer-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 2px 0;
+}
+.composer-send {
+  border-radius: 999px;
+  min-width: 56px;
+}
+.dropzone {
+  position: relative;
+  border-style: solid;
+  border-width: 0.5px;
+  background: var(--bg-surface);
+  text-align: left;
+  padding: 22px 64px 22px 20px;
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.dropzone-action {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  margin: 0;
+  width: 32px;
+  height: 32px;
+}
+.dropzone-title {
+  font-family: var(--cds-font-voice);
+  font-weight: 500;
+  font-size: 18px;
+}
+.search-box .input {
+  height: 42px;
+  border-radius: 14px;
+}
+.composer .textarea { resize: none; }
