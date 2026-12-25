@@ -1,89 +1,134 @@
-/* MixFile Design Tokens — mapped onto Open Claude UI (CDS) semantic tokens.
-   Source: Caho1/open-claude-ui code-examples/cds-theme.css (MIT). Values resolved
-   for light mode; component styles read only the semantic layer below. */
+/* MixFile design tokens — Open Claude UI (Caho1/open-claude-ui).
+   Structure and motion follow the CDS v5 token contract (docs/v5.11492.5/02, 04, 11):
+   --cds-theme-api, raw ramp -> semantic layer -> component aliases.
+   Color values use Claude's warm brand ramp (docs/v5.11492.5/09 §9.1: Ivory #FAF9F5,
+   Slate #141413, Clay #D97757, Oat #E3DACC, warm grays) so the UI reads as Claude.
+   Anthropic's proprietary fonts are not bundled; stacks fall back to system + CJK fonts. */
 :root {
   --cds-theme-api: 1;
+  color-scheme: light;
 
-  /* CDS primitives (light) */
-  --cds-gray-0: #fff;
-  --cds-gray-10: #fcfcfb;
-  --cds-gray-20: #f9f9f7;
-  --cds-gray-30: #f6f6f4;
-  --cds-gray-40: #f3f3f0;
-  --cds-gray-50: #f0efec;
-  --cds-gray-100: #e1e0d9;
-  --cds-gray-200: #c3c2b7;
-  --cds-gray-400: #898781;
-  --cds-gray-600: #52514e;
-  --cds-gray-900: #0b0b0b;
-  --cds-neutral-900: var(--cds-gray-900);
-  --cds-alpha-1: hsl(from var(--cds-neutral-900) h s l / 5%);
-  --cds-alpha-2: hsl(from var(--cds-neutral-900) h s l / 10%);
-  --cds-alpha-3: hsl(from var(--cds-neutral-900) h s l / 20%);
+  /* Brand warm gray ramp (21 stops) */
+  --cl-000: #FFFFFF;
+  --cl-050: #FAF9F5;
+  --cl-100: #F5F4ED;
+  --cl-150: #F0EEE6;
+  --cl-200: #E8E6DC;
+  --cl-250: #DEDCD1;
+  --cl-300: #D1CFC5;
+  --cl-400: #B0AEA5;
+  --cl-500: #87867F;
+  --cds-gray-400: #87867F;
+  --cl-550: #73726C;
+  --cl-600: #5E5D59;
+  --cl-700: #3D3D3A;
+  --cl-750: #30302E;
+  --cl-800: #262624;
+  --cl-850: #1F1E1D;
+  --cl-900: #1A1918;
+  --cl-950: #141413;
+  --cl-oat: #E3DACC;
+
+  /* CDS surfaces (light): sidebar linen, ivory canvas, white cards */
+  --cds-surface-0: var(--cl-100);
+  --cds-surface-1: var(--cl-050);
+  --cds-surface-2: var(--cl-000);
+  --cds-surface-3: var(--cl-000);
+  --cds-surface-popover: var(--cl-000);
+  --cds-page-bg: var(--cds-surface-1);
+
+  --cds-ink: var(--cl-850);
+  --cds-alpha-1: rgb(31 30 29 / 0.05);
+  --cds-alpha-2: rgb(31 30 29 / 0.09);
+  --cds-alpha-3: rgb(31 30 29 / 0.2);
+  --cds-border: rgb(31 30 29 / 0.15);
+  --cds-border-strong: rgb(31 30 29 / 0.3);
+  --cds-fill-ghost-hover: rgb(115 114 108 / 0.1);
+  --cds-fill-ghost-selected: rgb(115 114 108 / 0.16);
+  --cds-fill-secondary: rgb(115 114 108 / 0.1);
+  --cds-fill-secondary-hover: rgb(115 114 108 / 0.16);
+
+  --cds-text-primary: var(--cl-950);
+  --cds-text-secondary: var(--cl-600);
+  --cds-text-muted: var(--cl-550);
 
   --brand: #c6613f;
   --cds-clay: #d97757;
   --cds-clay-hover: #cc5a36;
-  --cds-clay-light: #fbf3ef;
+  --cds-clay-light: #f9ece7;
+  --cds-fill-brand: var(--brand);
+  --cds-fill-brand-hover: #b3562f;
+  --cds-on-brand: #fff;
+  --cds-fill-accent: #2a78d6;
+  --cds-bg-accent: #cde2fb;
 
-  /* CDS surfaces */
-  --cds-surface-0: var(--cds-gray-20);
-  --cds-surface-1: var(--cds-gray-10);
-  --cds-surface-2: var(--cds-gray-0);
-
-  /* CDS text, border, fill */
-  --cds-text-primary: var(--cds-gray-900);
-  --cds-text-secondary: var(--cds-gray-600);
-  --cds-gray-500: #6d6b67;
-  --cds-text-muted: var(--cds-gray-500); /* gray-400 (#898781) is 3.5:1 on these surfaces; gray-500 keeps small labels >= 4.5:1 */
-  --cds-border: var(--cds-alpha-2);
-  --cds-border-strong: var(--cds-alpha-3);
-  --cds-fill-ghost-hover: var(--cds-alpha-1);
-  --cds-fill-ghost-selected: var(--cds-alpha-2);
-  --cds-fill-secondary: var(--cds-alpha-1);
-  --cds-fill-secondary-hover: var(--cds-alpha-2);
-
-  /* CDS elevation, focus, radii, motion */
-  --cds-shadow-sm: 0 1px 2px 0 hsl(from var(--cds-gray-900) h s l / 6%), 0 2px 8px 0 hsl(from var(--cds-gray-900) h s l / 8%);
+  /* Elevation */
+  --cds-shadow-sm: 0 1px 2px 0 rgb(31 30 29 / 0.04), 0 2px 8px 0 rgb(31 30 29 / 0.05);
+  --cds-shadow-composer: 0 4px 20px rgb(31 30 29 / 0.035), inset 0 0 0 0.5px var(--cds-border);
+  --cds-shadow-composer-focus: 0 4px 24px rgb(31 30 29 / 0.08), inset 0 0 0 0.5px var(--cds-border-strong);
   --cds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08);
-  --cds-focus-shadow: inset 0 0 0 1px var(--cds-surface-1), 0 0 0 1.5px var(--cds-clay), 0 0 6px 1px rgba(217, 119, 87, 0.25);
+  --cds-focus-shadow: inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px var(--cds-bg-accent);
+
+  /* Skeleton */
+  --cds-skel-i: 0;
+  --cds-skeleton-base: var(--cds-alpha-1);
+  --cds-skeleton-sheen: rgb(31 30 29 / 0.06);
+
+  /* Geometry */
   --cds-radius: 8px;
   --radius-card: 12px;
+  --cds-radius-composer: 16px;
   --cds-radius-dialog: 16px;
-  --cds-dur-snap: 0.12s;
-  --cds-dur-base: 0.2s;
-  --cds-ease-out: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --cds-checkbox-radius: 5px;
+  --cds-btn-press-sx: 0.975;
+  --cds-btn-press-sy: 0.975;
+
+  /* Motion: five durations, three semantic curves, 15-point spring */
+  --cds-dur-fast: 60ms;
+  --cds-dur-snap: .12s;
+  --cds-dur-base: .2s;
+  --cds-dur-sheet: .3s;
+  --cds-dur-slow: .45s;
+  --cds-ease-out: cubic-bezier(.165, .84, .44, 1);
+  --cds-ease-snap: cubic-bezier(.32, .72, 0, 1);
+  --cds-ease-overshoot: cubic-bezier(.34, 1.3, .64, 1);
   --cds-btn-spring: linear(0, .2459, .6526, .9468, 1.0764, 1.0915, 1.0585, 1.0219, .9993, .9914, .9921, .9957, .9988, 1.0004, 1);
 
-  /* MixFile semantic aliases -> CDS */
+  /* Type */
+  --cds-font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", "Noto Sans CJK SC", system-ui, sans-serif;
+  --cds-font-voice: ui-serif, "Songti SC", "STSong", "Noto Serif SC", "Noto Serif CJK SC", Georgia, "Times New Roman", serif;
+  --cds-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Code", monospace;
+
+  /* MixFile aliases -> semantic layer */
   --bg-canvas: var(--cds-surface-1);
   --bg-sidebar: var(--cds-surface-0);
   --bg-surface: var(--cds-surface-2);
-  --bg-subtle: var(--cds-gray-20);
+  --bg-subtle: var(--cl-050);
   --bg-hover: var(--cds-fill-ghost-hover);
 
   --text-primary: var(--cds-text-primary);
   --text-secondary: var(--cds-text-secondary);
   --text-muted: var(--cds-text-muted);
-  --text-on-primary: #ffffff;
+  --text-on-primary: var(--cds-on-brand);
 
   --border-default: var(--cds-border);
   --border-strong: var(--cds-border-strong);
 
-  --color-primary: var(--brand);
-  --color-primary-hover: #b3562f;
+  --color-primary: var(--cds-fill-brand);
+  --color-primary-hover: var(--cds-fill-brand-hover);
   --color-primary-soft: var(--cds-clay-light);
   --color-info-soft: #e8f0fb;
   --color-info: #184f95;
-  --color-warn-soft: #f8efdc;
-  --color-warn: #9a6412;
-  --color-danger-soft: #fbe9e7;
-  --color-danger: #c0392b;
-  --color-success-soft: #e6f2e6;
-  --color-success: #3d7a3a;
+  --color-warn-soft: #f6eedb;
+  --color-warn: #8f5f10;
+  --color-danger-soft: #f8e6e2;
+  --color-danger: #b3382c;
+  --color-success-soft: #e7f0e2;
+  --color-success: #3c7338;
 
-  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei UI", "Noto Sans SC", system-ui, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Code", monospace;
+  --font-sans: var(--cds-font-sans);
+  --font-voice: var(--cds-font-voice);
+  --font-mono: var(--cds-font-mono);
 
   --sidebar-width: 224px;
   --radius-sm: var(--cds-radius);
@@ -94,5 +139,108 @@
   --shadow-sm: var(--cds-shadow-sm);
   --shadow-md: var(--cds-shadow-popover);
   --ease-out: var(--cds-ease-out);
-  --transition-fast: var(--cds-dur-snap) var(--cds-ease-out);
+  --transition-fast: var(--cds-dur-fast) var(--cds-ease-out);
+}
+
+/* Dark: Claude warm espresso / charcoal, never cold slate */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --cds-surface-0: var(--cl-850);
+  --cds-surface-1: var(--cl-800);
+  --cds-surface-2: var(--cl-750);
+  --cds-surface-3: var(--cl-750);
+  --cds-surface-popover: var(--cl-750);
+  --cds-page-bg: var(--cds-surface-1);
+
+  --cds-ink: var(--cl-050);
+  --cds-alpha-1: rgb(250 249 245 / 0.06);
+  --cds-alpha-2: rgb(250 249 245 / 0.1);
+  --cds-alpha-3: rgb(250 249 245 / 0.2);
+  --cds-border: rgb(250 249 245 / 0.12);
+  --cds-border-strong: rgb(250 249 245 / 0.26);
+  --cds-fill-ghost-hover: rgb(250 249 245 / 0.07);
+  --cds-fill-ghost-selected: rgb(250 249 245 / 0.12);
+  --cds-fill-secondary: rgb(250 249 245 / 0.1);
+  --cds-fill-secondary-hover: rgb(250 249 245 / 0.15);
+
+  --cds-text-primary: var(--cl-050);
+  --cds-text-secondary: var(--cl-300);
+  --cds-text-muted: var(--cl-400);
+
+  --cds-clay-light: rgb(217 119 87 / 0.18);
+  --cds-fill-brand: #c6613f;
+  --cds-fill-brand-hover: #d97757;
+  --cds-bg-accent: #1d3a63;
+
+  --cds-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.2), 0 2px 8px 0 rgb(0 0 0 / 0.24);
+  --cds-shadow-composer: 0 4px 20px rgb(0 0 0 / 0.3), inset 0 0 0 0.5px var(--cds-border);
+  --cds-shadow-composer-focus: 0 4px 24px rgb(0 0 0 / 0.4), inset 0 0 0 0.5px var(--cds-border-strong);
+  --cds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.28);
+  --cds-focus-shadow: inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from #184f95 h s l / 60%);
+
+  --cds-skeleton-base: rgb(250 249 245 / 0.075);
+  --cds-skeleton-sheen: rgb(250 249 245 / 0.08);
+
+  --bg-subtle: var(--cl-850);
+  --color-primary-soft: var(--cds-clay-light);
+  --color-info-soft: rgb(42 120 214 / 0.2);
+  --color-info: #8fbcf0;
+  --color-warn-soft: rgb(214 160 60 / 0.18);
+  --color-warn: #e0b25a;
+  --color-danger-soft: rgb(214 80 64 / 0.2);
+  --color-danger: #f08a7c;
+  --color-success-soft: rgb(90 160 84 / 0.2);
+  --color-success: #8cc986;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --cds-surface-0: var(--cl-850);
+    --cds-surface-1: var(--cl-800);
+    --cds-surface-2: var(--cl-750);
+    --cds-surface-3: var(--cl-750);
+    --cds-surface-popover: var(--cl-750);
+    --cds-page-bg: var(--cds-surface-1);
+
+    --cds-ink: var(--cl-050);
+    --cds-alpha-1: rgb(250 249 245 / 0.06);
+    --cds-alpha-2: rgb(250 249 245 / 0.1);
+  --cds-alpha-3: rgb(250 249 245 / 0.2);
+    --cds-border: rgb(250 249 245 / 0.12);
+    --cds-border-strong: rgb(250 249 245 / 0.26);
+    --cds-fill-ghost-hover: rgb(250 249 245 / 0.07);
+    --cds-fill-ghost-selected: rgb(250 249 245 / 0.12);
+    --cds-fill-secondary: rgb(250 249 245 / 0.1);
+    --cds-fill-secondary-hover: rgb(250 249 245 / 0.15);
+
+    --cds-text-primary: var(--cl-050);
+    --cds-text-secondary: var(--cl-300);
+    --cds-text-muted: var(--cl-400);
+
+    --cds-clay-light: rgb(217 119 87 / 0.18);
+    --cds-fill-brand: #c6613f;
+    --cds-fill-brand-hover: #d97757;
+    --cds-bg-accent: #1d3a63;
+
+    --cds-shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.2), 0 2px 8px 0 rgb(0 0 0 / 0.24);
+    --cds-shadow-composer: 0 4px 20px rgb(0 0 0 / 0.3), inset 0 0 0 0.5px var(--cds-border);
+    --cds-shadow-composer-focus: 0 4px 24px rgb(0 0 0 / 0.4), inset 0 0 0 0.5px var(--cds-border-strong);
+    --cds-shadow-popover: 0 8px 24px rgb(0 0 0 / 0.4), 0 2px 6px rgb(0 0 0 / 0.28);
+    --cds-focus-shadow: inset 0 0 0 1px var(--cds-page-bg), 0 0 0 1px var(--cds-fill-accent), 0 0 6px 1px hsl(from #184f95 h s l / 60%);
+
+    --cds-skeleton-base: rgb(250 249 245 / 0.075);
+    --cds-skeleton-sheen: rgb(250 249 245 / 0.08);
+
+    --bg-subtle: var(--cl-850);
+    --color-primary-soft: var(--cds-clay-light);
+    --color-info-soft: rgb(42 120 214 / 0.2);
+    --color-info: #8fbcf0;
+    --color-warn-soft: rgb(214 160 60 / 0.18);
+    --color-warn: #e0b25a;
+    --color-danger-soft: rgb(214 80 64 / 0.2);
+    --color-danger: #f08a7c;
+    --color-success-soft: rgb(90 160 84 / 0.2);
+    --color-success: #8cc986;
+  }
 }

@@ -49,7 +49,12 @@ function toast(msg, isErr = false) {
   el.className = "toast" + (isErr ? " err" : "");
   el.textContent = msg;
   wrap.appendChild(el);
-  setTimeout(() => el.remove(), 3000);
+  setTimeout(() => {
+    el.classList.add("leaving");
+    const done = () => el.remove();
+    el.addEventListener("animationend", done, { once: true });
+    setTimeout(done, 400);
+  }, 3000);
 }
 
 function fmtBytes(n) {
@@ -122,8 +127,41 @@ function switchView(v) {
   if (v === "webdav" || v === "settings") loadSettings();
 }
 
+// --- Theme (system / light / dark, persisted) ---
+const THEME_KEY = "mixfile-theme";
+function currentThemeChoice() {
+  try {
+    const t = localStorage.getItem(THEME_KEY);
+    if (t === "light" || t === "dark") return t;
+  } catch {}
+  return "system";
+}
+function applyTheme(choice) {
+  const root = document.documentElement;
+  if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
+  else root.removeAttribute("data-theme");
+  try {
+    if (choice === "system") localStorage.removeItem(THEME_KEY);
+    else localStorage.setItem(THEME_KEY, choice);
+  } catch {}
+  $$(".theme-btn").forEach((b) => b.setAttribute("aria-pressed", b.dataset.themeChoice === choice ? "true" : "false"));
+}
+
+function skeletonRows(n) {
+  let html = "";
+  for (let i = 0; i < n; i++) {
+    html += '<tr class="skel-row" aria-hidden="true"><td></td><td><div class="file-name-cell"><div class="cds-skeleton skel-icon" style="--cds-skel-i:' + i + '"></div><div class="cds-skeleton skel-line" style="width:' + (42 + (i % 3) * 12) + '%;--cds-skel-i:' + i + '"></div></div></td><td><div class="cds-skeleton skel-line" style="width:56px;--cds-skel-i:' + i + '"></div></td><td><div class="cds-skeleton skel-line" style="width:96px;--cds-skel-i:' + i + '"></div></td><td></td></tr>';
+  }
+  return html;
+}
+
 // --- Library ---
+let filesLoadedOnce = false;
 async function loadFiles() {
+  let skelTimer = 0;
+  if (!filesLoadedOnce) {
+    skelTimer = setTimeout(() => { $("#fileTableBody").innerHTML = skeletonRows(5); }, 150);
+  }
   try {
     const searching = state.query.trim() !== "";
     const params = new URLSearchParams();
@@ -135,8 +173,11 @@ async function loadFiles() {
     renderBreadcrumb(searching);
     renderFolderSelects();
     renderFileTable(searching);
+    filesLoadedOnce = true;
   } catch (e) {
     toast("加载失败: " + e.message, true);
+  } finally {
+    clearTimeout(skelTimer);
   }
 }
 
@@ -341,6 +382,42 @@ function openPreview(name, longCode, shortCode) {
     stage.innerHTML = '<div class="empty-state"><strong>' + escHtml(name) + "</strong></div>";
   }
   $("#previewDrawer").classList.add("open");
+  $("#btnClosePreview").focus({ preventScroll: true });
+}
+
+function closePreview() {
+  $("#previewDrawer").classList.remove("open");
+  setTimeout(() => {
+    if (!$("#previewDrawer").classList.contains("open")) $("#previewStage").innerHTML = "";
+  }, 320);
+}
+
+// --- New folder dialog (replaces window.prompt) ---
+let folderDialogReturn = null;
+function openFolderDialog() {
+  folderDialogReturn = document.activeElement;
+  const dlg = $("#folderDialog");
+  $("#folderNameInput").value = "";
+  dlg.classList.add("open");
+  setTimeout(() => $("#folderNameInput").focus(), 30);
+}
+function closeFolderDialog() {
+  $("#folderDialog").classList.remove("open");
+  if (folderDialogReturn && folderDialogReturn.focus) folderDialogReturn.focus({ preventScroll: true });
+}
+async function submitFolderDialog() {
+  const name = $("#folderNameInput").value;
+  if (!name || !name.trim()) return;
+  const clean = name.trim().replace(/^\/+|\/+$/g, "");
+  const target = state.folder === "/" ? "/" + clean : state.folder + "/" + clean;
+  try {
+    await api("/api/v1/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: target }) });
+    closeFolderDialog();
+    toast("已创建文件夹");
+    loadFiles();
+  } catch (e) {
+    toast("创建失败: " + e.message, true);
+  }
 }
 
 // --- Upload & Tasks ---
@@ -379,6 +456,7 @@ async function loadTasks() {
       .slice(0, 12)
       .map((t) => {
         const pct = t.total_bytes > 0 ? Math.min(100, Math.round((t.done_bytes * 100) / t.total_bytes)) : t.status === "completed" ? 100 : 15;
+        const active = t.status !== "completed" && t.status !== "failed";
         const badge =
           t.status === "completed"
             ? '<span class="badge badge-success">' + (t.dedup_hit ? "秒传" : "完成") + "</span>"
@@ -388,7 +466,7 @@ async function loadTasks() {
         return (
           '<div class="task-item">' +
           '<div class="task-top"><strong style="font-size:13px;">' + escHtml(t.file_name) + "</strong>" + badge + "</div>" +
-          '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="progress-track"><div class="progress-fill' + (active ? " active" : "") + '" style="width:' + pct + '%"></div></div>' +
           (t.error ? '<div class="muted" style="color:var(--color-danger);margin-top:4px;">' + escHtml(t.error) + "</div>" : "") +
           "</div>"
         );
@@ -398,7 +476,14 @@ async function loadTasks() {
 }
 
 // --- Endpoints ---
+let endpointsLoadedOnce = false;
 async function loadEndpoints() {
+  let skelTimer = 0;
+  if (!endpointsLoadedOnce && state.view === "endpoints") {
+    skelTimer = setTimeout(() => {
+      $("#endpointList").innerHTML = '<div class="ep-list" style="margin-top:8px;"><div class="cds-skeleton skel-card" style="--cds-skel-i:0"></div><div class="cds-skeleton skel-card" style="--cds-skel-i:1"></div><div class="cds-skeleton skel-card" style="--cds-skel-i:2"></div></div>';
+    }, 150);
+  }
   try {
     const data = await api("/api/v1/endpoints");
     state.endpoints = data.endpoints || [];
@@ -411,8 +496,11 @@ async function loadEndpoints() {
     } else {
       sel.innerHTML = enabled.map((e) => '<option value="' + escHtml(e.id) + '">' + escHtml(e.name) + "</option>").join("");
     }
+    endpointsLoadedOnce = true;
   } catch (e) {
     toast("加载线路失败: " + e.message, true);
+  } finally {
+    clearTimeout(skelTimer);
   }
 }
 
@@ -491,9 +579,13 @@ function renderEndpoints() {
   });
 }
 
+function setEndpointEditorOpen(open) {
+  $("#epReveal").classList.toggle("open", open);
+}
+
 function openEndpointEditor(ep = null, isNew = false) {
   const ed = $("#endpointEditor");
-  ed.style.display = "block";
+  setEndpointEditorOpen(true);
   $("#epEditorTitle").textContent = isNew ? "新建线路" : "编辑 · " + (ep?.name || "");
   $("#epId").value = isNew ? "" : ep?.id || "";
   $("#epName").value = ep?.name || "";
@@ -596,15 +688,33 @@ function init() {
   };
 
   $("#btnQuickUpload").onclick = () => switchView("transfer");
-  $("#btnNewFolder").onclick = async () => {
-    const name = prompt("新文件夹名称");
-    if (!name || !name.trim()) return;
-    const clean = name.trim().replace(/^\/+|\/+$/g, "");
-    const target = state.folder === "/" ? "/" + clean : state.folder + "/" + clean;
-    await api("/api/v1/folders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ folder: target }) });
-    toast("已创建文件夹");
-    loadFiles();
+  $("#btnNewFolder").onclick = () => openFolderDialog();
+  $("#btnFolderCancel").onclick = () => closeFolderDialog();
+  $("#btnFolderCreate").onclick = () => submitFolderDialog();
+  $("#folderDialog").onclick = (e) => {
+    if (e.target.id === "folderDialog") closeFolderDialog();
   };
+  $("#folderNameInput").onkeydown = (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      submitFolderDialog();
+    }
+  };
+  $$(".theme-btn").forEach((b) => (b.onclick = () => applyTheme(b.dataset.themeChoice)));
+  applyTheme(currentThemeChoice());
+
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key !== "Escape") return;
+    if ($("#folderDialog").classList.contains("open")) {
+      closeFolderDialog();
+    } else if ($("#previewDrawer").classList.contains("open")) {
+      closePreview();
+    } else if ($("#epReveal").classList.contains("open")) {
+      setEndpointEditorOpen(false);
+    }
+  });
 
   $("#checkAll").onchange = (e) => {
     state.selectedFileIds.clear();
@@ -734,7 +844,7 @@ function init() {
   // Endpoints
   $("#epType").onchange = toggleEpMode;
   $("#btnNewEndpoint").onclick = () => openEndpointEditor(null, true);
-  $("#btnCloseEpEditor").onclick = () => ($("#endpointEditor").style.display = "none");
+  $("#btnCloseEpEditor").onclick = () => setEndpointEditorOpen(false);
   $$("[data-tpl]").forEach((btn) => {
     btn.onclick = () => {
       const tpl = state.templates.find((t) => t.id === btn.dataset.tpl);
@@ -746,7 +856,7 @@ function init() {
       const cfg = readEndpointForm();
       await api("/api/v1/endpoints", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cfg) });
       toast("已保存");
-      $("#endpointEditor").style.display = "none";
+      setEndpointEditorOpen(false);
       loadEndpoints();
     } catch (e) {
       toast("保存失败: " + e.message, true);
@@ -815,15 +925,9 @@ function init() {
   };
 
   // Preview drawer
-  $("#btnClosePreview").onclick = () => {
-    $("#previewDrawer").classList.remove("open");
-    $("#previewStage").innerHTML = "";
-  };
+  $("#btnClosePreview").onclick = () => closePreview();
   $("#previewDrawer").onclick = (e) => {
-    if (e.target.id === "previewDrawer") {
-      $("#previewDrawer").classList.remove("open");
-      $("#previewStage").innerHTML = "";
-    }
+    if (e.target.id === "previewDrawer") closePreview();
   };
   $("#btnPreviewCopyLong").onclick = () => state.previewItem && copyText(state.previewItem.longCode, "已复制长码");
   $("#btnPreviewCopyShort").onclick = () => state.previewItem && copyText(state.previewItem.shortCode || state.previewItem.longCode, "已复制短码");

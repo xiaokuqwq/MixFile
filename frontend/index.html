@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MixFile</title>
+  <script>
+    try {
+      var t = localStorage.getItem("mixfile-theme");
+      if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="tokens.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -43,6 +49,11 @@
       </nav>
 
       <div class="sidebar-footer">
+        <div class="theme-switch" role="group" aria-label="外观">
+          <button type="button" class="theme-btn" data-theme-choice="system" aria-pressed="true" title="跟随系统">自动</button>
+          <button type="button" class="theme-btn" data-theme-choice="light" aria-pressed="false" title="浅色">浅色</button>
+          <button type="button" class="theme-btn" data-theme-choice="dark" aria-pressed="false" title="深色">深色</button>
+        </div>
         <div class="status-pill" id="sidebarStatus">
           <span class="status-dot" id="davDot"></span>
           <span id="davStatusText">WebDAV 运行中</span>
@@ -122,7 +133,7 @@
                 </div>
               </div>
               <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="点击或拖拽文件到此上传">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <div class="dropzone-action" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg></div>
                 <div class="dropzone-title">拖拽或点击选择文件</div>
                 <input type="file" id="fileInput" multiple hidden />
               </div>
@@ -140,7 +151,7 @@
               </div>
               <div class="form-field">
                 <label for="shareCodeInput">分享码</label>
-                <textarea class="textarea" id="shareCodeInput" rows="4" placeholder="mf://..."></textarea>
+                <div class="composer"><textarea class="textarea" id="shareCodeInput" rows="4" placeholder="mf://..."></textarea></div>
               </div>
               <div style="display:flex;gap:8px;">
                 <button class="btn btn-primary" id="btnParseShare">解析</button>
@@ -175,7 +186,8 @@
 
           <div id="endpointList"></div>
 
-          <div class="surface surface-pad" id="endpointEditor" style="display:none;margin-top:20px;">
+          <div class="ep-reveal" id="epReveal"><div class="ep-reveal-inner">
+          <div class="surface surface-pad" id="endpointEditor">
             <div class="section-head">
               <h2 id="epEditorTitle">编辑线路</h2>
               <button class="btn btn-sm" id="btnCloseEpEditor">收起</button>
@@ -290,6 +302,7 @@
             </div>
             <div id="epEditorTestOut" style="display:none;"></div>
           </div>
+          </div></div>
         </section>
 
         <!-- 4. WebDAV & Backup View -->
@@ -396,6 +409,21 @@
         <button class="btn btn-primary" id="btnPreviewDownload">下载</button>
         <button class="btn" id="btnPreviewCopyLong">复制长码</button>
         <button class="btn" id="btnPreviewCopyShort">复制短码</button>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="dialog-backdrop" id="folderDialog" role="presentation">
+    <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="folderDialogTitle">
+      <h2 class="dialog-title" id="folderDialogTitle">新建文件夹</h2>
+      <div class="form-field" style="margin-bottom:0;">
+        <label for="folderNameInput">名称</label>
+        <input class="input" id="folderNameInput" autocomplete="off" />
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn" id="btnFolderCancel">取消</button>
+        <button type="button" class="btn btn-primary" id="btnFolderCreate">创建</button>
       </div>
     </div>
   </div>
