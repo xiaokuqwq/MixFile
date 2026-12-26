@@ -188,123 +188,6 @@
 
           <div id="endpointList"></div>
 
-          <div class="ep-reveal" id="epReveal"><div class="ep-reveal-inner">
-          <div class="surface surface-pad" id="endpointEditor">
-            <div class="section-head">
-              <h2 id="epEditorTitle">编辑线路</h2>
-              <button class="btn btn-sm" id="btnCloseEpEditor">收起</button>
-            </div>
-            <input type="hidden" id="epId" />
-            <div class="form-row">
-              <div class="form-field">
-                <label for="epName">名称</label>
-                <input class="input" id="epName" placeholder="线路名称" />
-              </div>
-              <div class="form-field">
-                <label for="epType">类型</label>
-                <select class="select" id="epType">
-                  <option value="http">HTTP</option>
-                  <option value="js">JS 脚本</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-field">
-                <label for="epDisguise">伪装头</label>
-                <select class="select" id="epDisguise">
-                  <option value="gif">GIF</option>
-                  <option value="png">PNG</option>
-                  <option value="jpeg">JPEG</option>
-                  <option value="webp">WebP</option>
-                  <option value="none">无</option>
-                </select>
-              </div>
-              <div class="form-field">
-                <label for="epChunkKB">分片 (KB) / 并发</label>
-                <div style="display:flex;gap:8px;">
-                  <input class="input tabular" id="epChunkKB" type="number" value="1024" min="64" max="20480" />
-                  <input class="input tabular" id="epConcurrency" type="number" value="6" min="1" max="32" style="width:90px;" />
-                </div>
-              </div>
-            </div>
-
-            <div id="epHttpFields">
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="epUploadURL">上传地址</label>
-                  <input class="input" id="epUploadURL" placeholder="https://" />
-                </div>
-                <div class="form-field">
-                  <label for="epMethod">方法 / 请求体</label>
-                  <div style="display:flex;gap:8px;">
-                    <select class="select" id="epMethod"><option value="POST">POST</option><option value="PUT">PUT</option></select>
-                    <select class="select" id="epBodyMode"><option value="multipart">Multipart</option><option value="raw">Raw</option></select>
-                  </div>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="epFileField">字段名 / 文件名</label>
-                  <div style="display:flex;gap:8px;">
-                    <input class="input" id="epFileField" value="file" placeholder="file" />
-                    <input class="input" id="epFileName" value="1.gif" placeholder="1.gif" />
-                  </div>
-                </div>
-                <div class="form-field">
-                  <label for="epJsonPath">JSON 路径</label>
-                  <input class="input" id="epJsonPath" placeholder="data.url" />
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-field">
-                  <label for="epRegex">正则</label>
-                  <input class="input" id="epRegex" placeholder="可选" />
-                </div>
-                <div class="form-field">
-                  <label for="epUrlTpl">链接模板</label>
-                  <input class="input" id="epUrlTpl" placeholder="https://cdn.example/{{url}}" />
-                </div>
-              </div>
-              <div class="form-field">
-                <label for="epHeaders">请求头 (JSON)</label>
-                <textarea class="textarea" id="epHeaders" rows="2" placeholder='{"Authorization": "Bearer ..."}'></textarea>
-              </div>
-            </div>
-
-            <div id="epJsFields" style="display:none;">
-              <div class="form-field">
-                <label for="epScript">脚本</label>
-                <textarea class="textarea" id="epScript" rows="9"></textarea>
-              </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-field">
-                <label for="epReferer">Referer</label>
-                <input class="input" id="epReferer" placeholder="可选" />
-              </div>
-              <div class="form-field">
-                <label for="epProxy">代理</label>
-                <input class="input" id="epProxy" placeholder="socks5://127.0.0.1:7890" />
-              </div>
-            </div>
-
-            <div style="display:flex;flex-wrap:wrap;gap:18px;margin:8px 0 16px;">
-              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEncrypt" checked /> AES-256 加密</label>
-              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epAutoExtract" checked /> 自动提取链接</label>
-              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epStripQuery" /> 去除查询参数</label>
-              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epInsecureTLS" /> 忽略证书错误</label>
-              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEnabled" checked /> 启用</label>
-            </div>
-
-            <div style="display:flex;gap:10px;">
-              <button class="btn btn-primary" id="btnSaveEndpoint">保存</button>
-              <button class="btn" id="btnTestEditorEndpoint">测速</button>
-            </div>
-            <div id="epEditorTestOut" style="display:none;"></div>
-          </div>
-          </div></div>
         </section>
 
         <!-- 4. WebDAV & Backup View -->
@@ -419,6 +302,131 @@
     </div>
   </div>
 
+
+  <div class="dialog-backdrop" id="epModal" role="presentation">
+          <div class="dialog ep-modal" id="endpointEditor" role="dialog" aria-modal="true" aria-labelledby="epEditorTitle">
+            <div class="ep-modal-head">
+              <h2 class="dialog-title" id="epEditorTitle">编辑线路</h2>
+              <button type="button" class="icon-btn ep-modal-close" id="btnCloseEpEditor" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+            </div>
+            <div class="ep-modal-body">
+            <input type="hidden" id="epId" />
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epName">名称</label>
+                <input class="input" id="epName" placeholder="线路名称" />
+              </div>
+              <div class="form-field">
+                <label for="epType">类型</label>
+                <select class="select" id="epType">
+                  <option value="http">HTTP</option>
+                  <option value="js">JS 脚本</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epDisguise">伪装头</label>
+                <select class="select" id="epDisguise">
+                  <option value="gif">GIF</option>
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                  <option value="none">无</option>
+                </select>
+              </div>
+              <div class="form-field">
+                <label for="epChunkKB">分片 (KB) / 并发</label>
+                <div style="display:flex;gap:8px;">
+                  <input class="input tabular" id="epChunkKB" type="number" value="1024" min="64" max="20480" />
+                  <input class="input tabular" id="epConcurrency" type="number" value="6" min="1" max="32" style="width:90px;" />
+                </div>
+              </div>
+            </div>
+
+            <div id="epHttpFields">
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epUploadURL">上传地址</label>
+                  <input class="input" id="epUploadURL" placeholder="https://" />
+                </div>
+                <div class="form-field">
+                  <label for="epMethod">方法 / 请求体</label>
+                  <div style="display:flex;gap:8px;">
+                    <select class="select" id="epMethod"><option value="POST">POST</option><option value="PUT">PUT</option></select>
+                    <select class="select" id="epBodyMode"><option value="multipart">Multipart</option><option value="raw">Raw</option></select>
+                  </div>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epFileField">字段名 / 文件名</label>
+                  <div style="display:flex;gap:8px;">
+                    <input class="input" id="epFileField" value="file" placeholder="file" />
+                    <input class="input" id="epFileName" value="1.gif" placeholder="1.gif" />
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="epJsonPath">JSON 路径</label>
+                  <input class="input" id="epJsonPath" placeholder="data.url" />
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="form-field">
+                  <label for="epRegex">正则</label>
+                  <input class="input" id="epRegex" placeholder="可选" />
+                </div>
+                <div class="form-field">
+                  <label for="epUrlTpl">链接模板</label>
+                  <input class="input" id="epUrlTpl" placeholder="https://cdn.example/{{url}}" />
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="epHeaders">请求头 (JSON)</label>
+                <textarea class="textarea" id="epHeaders" rows="2" placeholder='{"Authorization": "Bearer ..."}'></textarea>
+              </div>
+            </div>
+
+            <div id="epJsFields" style="display:none;">
+              <div class="form-field">
+                <label for="epScript">脚本</label>
+                <textarea class="textarea" id="epScript" rows="9"></textarea>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-field">
+                <label for="epReferer">Referer</label>
+                <input class="input" id="epReferer" placeholder="可选" />
+              </div>
+              <div class="form-field">
+                <label for="epProxy">代理</label>
+                <input class="input" id="epProxy" placeholder="socks5://127.0.0.1:7890" />
+              </div>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:18px;margin:8px 0 16px;">
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEncrypt" checked /> AES-256 加密</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epAutoExtract" checked /> 自动提取链接</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epStripQuery" /> 去除查询参数</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epInsecureTLS" /> 忽略证书错误</label>
+              <label style="display:flex;align-items:center;gap:6px;"><input type="checkbox" id="epEnabled" checked /> 启用</label>
+            </div>
+
+            </div>
+            <div class="ep-modal-foot">
+              <div id="epEditorTestOut" style="display:none;"></div>
+              <div class="ep-modal-actions">
+                <button type="button" class="btn" id="btnTestEditorEndpoint">测速</button>
+                <span class="ep-modal-spacer"></span>
+                <button type="button" class="btn" id="btnCancelEpEditor">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSaveEndpoint">确认保存</button>
+              </div>
+            </div>
+          </div>
+          
+  </div>
 
   <div class="dialog-backdrop" id="folderDialog" role="presentation">
     <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="folderDialogTitle">

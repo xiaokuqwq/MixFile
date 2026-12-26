@@ -579,14 +579,29 @@ function renderEndpoints() {
   });
 }
 
+let epModalReturn = null;
 function setEndpointEditorOpen(open) {
-  $("#epReveal").classList.toggle("open", open);
+  const m = $("#epModal");
+  if (open) {
+    epModalReturn = document.activeElement;
+    m.classList.add("open");
+    setTimeout(() => { if (m.classList.contains("open")) $("#epName").focus({ preventScroll: true }); }, 60);
+  } else {
+    if (!m.classList.contains("open")) return;
+    m.classList.remove("open");
+    if (typeof closePop === "function" && cdsOpen) closePop(false);
+    if (epModalReturn && epModalReturn.focus) epModalReturn.focus({ preventScroll: true });
+    epModalReturn = null;
+  }
+}
+function endpointEditorOpen() {
+  return $("#epModal").classList.contains("open");
 }
 
 function openEndpointEditor(ep = null, isNew = false) {
   const ed = $("#endpointEditor");
   setEndpointEditorOpen(true);
-  $("#epEditorTitle").textContent = isNew ? "新建线路" : "编辑 · " + (ep?.name || "");
+  $("#epEditorTitle").textContent = isNew ? "新建线路" : "编辑线路";
   $("#epId").value = isNew ? "" : ep?.id || "";
   $("#epName").value = ep?.name || "";
   $("#epType").value = ep?.type || "http";
@@ -612,7 +627,6 @@ function openEndpointEditor(ep = null, isNew = false) {
   $("#epEnabled").checked = ep ? ep.enabled !== false : true;
   $("#epEditorTestOut").style.display = "none";
   toggleEpMode();
-  ed.scrollIntoView({ behavior: "smooth" });
 }
 
 function toggleEpMode() {
@@ -711,7 +725,7 @@ function init() {
       closeFolderDialog();
     } else if ($("#previewDrawer").classList.contains("open")) {
       closePreview();
-    } else if ($("#epReveal").classList.contains("open")) {
+    } else if (endpointEditorOpen()) {
       setEndpointEditorOpen(false);
     }
   });
@@ -845,6 +859,10 @@ function init() {
   $("#epType").onchange = toggleEpMode;
   $("#btnNewEndpoint").onclick = () => openEndpointEditor(null, true);
   $("#btnCloseEpEditor").onclick = () => setEndpointEditorOpen(false);
+  $("#btnCancelEpEditor").onclick = () => setEndpointEditorOpen(false);
+  $("#epModal").onclick = (e) => {
+    if (e.target.id === "epModal") setEndpointEditorOpen(false);
+  };
   $$("[data-tpl]").forEach((btn) => {
     btn.onclick = () => {
       const tpl = state.templates.find((t) => t.id === btn.dataset.tpl);

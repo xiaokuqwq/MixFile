@@ -1661,3 +1661,38 @@ p, li { text-wrap: pretty; }
   .preview-stage img { transition: none; }
 }
 
+
+/* Endpoint editor as a centered CDS modal */
+#epModal { z-index: 55; padding: 16px; }
+.dialog.ep-modal {
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: var(--cds-surface-popover);
+}
+.ep-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 22px 12px;
+}
+.ep-modal-head .dialog-title { margin: 0; }
+.ep-modal-close { width: 30px; height: 30px; border-radius: 8px; }
+.ep-modal-close svg { width: 16px; height: 16px; }
+.ep-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 22px 6px;
+}
+.ep-modal-foot {
+  padding: 12px 22px 16px;
+  border-top: 0.5px solid var(--cds-border);
+}
+.ep-modal-foot #epEditorTestOut { margin-bottom: 10px; }
+.ep-modal-actions { display: flex; align-items: center; gap: 8px; }
+.ep-modal-spacer { flex: 1; }
