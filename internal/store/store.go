@@ -70,21 +70,6 @@ func SetDefaultDownloadDir(dir string) {
 	}
 }
 
-// legacyDownloadDir is the pre-2.0.1 default (~/Downloads/MixFile), treated as "not customized".
-func legacyDownloadDir() string {
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, "Downloads", "MixFile")
-	}
-	return ""
-}
-
-func normalizeDownloadDir(dir string) string {
-	if dir == "" || dir == legacyDownloadDir() {
-		return defaultDownloadDir
-	}
-	return dir
-}
-
 func Open(dataPath string) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(dataPath), 0o755); err != nil {
 		return nil, err
@@ -106,7 +91,6 @@ func Open(dataPath string) (*Store, error) {
 		},
 	}
 	raw, err := os.ReadFile(dataPath)
-	migrated := false
 	if err == nil && len(raw) > 0 {
 		_ = json.Unmarshal(raw, &s.data)
 	}
@@ -122,15 +106,11 @@ func Open(dataPath string) (*Store, error) {
 	if s.data.Settings.DefaultConcurrency <= 0 {
 		s.data.Settings.DefaultConcurrency = 6
 	}
-	if s.data.Settings.DownloadDir != normalizeDownloadDir(s.data.Settings.DownloadDir) {
-		s.data.Settings.DownloadDir = normalizeDownloadDir(s.data.Settings.DownloadDir)
-		migrated = true
+	if s.data.Settings.DownloadDir == "" {
+		s.data.Settings.DownloadDir = defaultDownloadDir
 	}
 	if len(s.data.Endpoints) == 0 {
 		s.data.Endpoints = endpoint.BuiltinEndpoints()
-	}
-	if migrated {
-		_ = s.saveLocked()
 	}
 	return s, nil
 }

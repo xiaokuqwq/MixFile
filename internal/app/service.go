@@ -37,7 +37,6 @@ func NewService(dataDir string) (*AppService, error) {
 	}
 	if dataDir == "" {
 		dataDir = defaultData
-		adoptLegacyData(dataDir)
 	}
 	_ = os.MkdirAll(defaultDownload, 0o755)
 	st, err := store.Open(filepath.Join(dataDir, "mixfile_store.json"))

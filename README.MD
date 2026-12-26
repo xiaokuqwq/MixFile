@@ -45,8 +45,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -H=wi
 
 - 数据默认保存在程序同目录的 `data/`（`data/mixfile_store.json`），下载默认保存到程序同目录的 `downloads/`。
 - macOS 以 `MixFile.app` 所在的文件夹为准，不会写进 `.app` 内部。
-- 若程序所在目录不可写（如 macOS `/Applications`、Windows `Program Files`），回退到旧位置：数据在系统配置目录下的 `MixFile`（Windows `%APPDATA%\MixFile`、macOS `~/Library/Application Support/MixFile`、Linux `~/.config/MixFile`），下载在 `~/Downloads/MixFile`。
-- 从 v2.0.0 升级时，旧数据目录里的文件会自动复制到新的 `data/`，旧文件保留；下载目录若仍是旧默认值 `~/Downloads/MixFile` 会改为新的 `downloads/`，自定义过的下载目录保持不变。
+- 若程序所在目录不可写（如 macOS `/Applications`、Windows `Program Files`），回退到系统目录：数据在系统配置目录下的 `MixFile`（Windows `%APPDATA%\MixFile`、macOS `~/Library/Application Support/MixFile`、Linux `~/.config/MixFile`），下载在 `~/Downloads/MixFile`。
 - 可用 `--data <目录>` 或环境变量 `MIXFILE_DATA_DIR` 指定数据目录。
 
 ### macOS 运行说明

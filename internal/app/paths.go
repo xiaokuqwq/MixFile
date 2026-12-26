@@ -1,14 +1,13 @@
 package app
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 )
 
-// legacyDataDir is the pre-2.0.1 default: %AppData%\MixFile, ~/Library/Application Support/MixFile or ~/.config/MixFile.
-func legacyDataDir() string {
+// systemDataDir is the read-only fallback: %AppData%\MixFile, ~/Library/Application Support/MixFile or ~/.config/MixFile.
+func systemDataDir() string {
 	cfgDir, err := os.UserConfigDir()
 	if err != nil {
 		cfgDir = "."
@@ -16,7 +15,7 @@ func legacyDataDir() string {
 	return filepath.Join(cfgDir, "MixFile")
 }
 
-func legacyDownloadDir() string {
+func systemDownloadDir() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		return filepath.Join(home, "Downloads", "MixFile")
 	}
@@ -57,7 +56,7 @@ func dirWritable(dir string) bool {
 }
 
 // defaultDirs returns the default data and download directories: <portable>/data and
-// <portable>/downloads, or the pre-2.0.1 locations when the portable folder is read-only.
+// <portable>/downloads, or the system config/downloads locations when the portable folder is read-only.
 func defaultDirs() (dataDir, downloadDir string) {
 	return dirsFor(portableDir())
 }
@@ -66,46 +65,5 @@ func dirsFor(portable string, writable bool) (dataDir, downloadDir string) {
 	if writable {
 		return filepath.Join(portable, "data"), filepath.Join(portable, "downloads")
 	}
-	return legacyDataDir(), legacyDownloadDir()
-}
-
-// adoptLegacyData copies the pre-2.0.1 data files into dataDir when dataDir has no store yet.
-// The old files are left in place.
-func adoptLegacyData(dataDir string) {
-	if _, err := os.Stat(filepath.Join(dataDir, "mixfile_store.json")); err == nil {
-		return
-	}
-	legacy := legacyDataDir()
-	if legacy == dataDir {
-		return
-	}
-	entries, err := os.ReadDir(legacy)
-	if err != nil {
-		return
-	}
-	if os.MkdirAll(dataDir, 0o755) != nil {
-		return
-	}
-	for _, e := range entries {
-		if e.Type().IsRegular() {
-			_ = copyFile(filepath.Join(legacy, e.Name()), filepath.Join(dataDir, e.Name()))
-		}
-	}
-}
-
-func copyFile(src, dst string) error {
-	in, err := os.Open(src)
-	if err != nil {
-		return err
-	}
-	defer in.Close()
-	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(out, in)
-	if cerr := out.Close(); err == nil {
-		err = cerr
-	}
-	return err
+	return systemDataDir(), systemDownloadDir()
 }

@@ -60,21 +60,11 @@ func TestDirsForPortableAndFallback(t *testing.T) {
 	}
 }
 
-func TestNewServicePortableDefaultsAndLegacyAdoption(t *testing.T) {
+func TestNewServicePortableDefaults(t *testing.T) {
 	cfg := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", cfg)
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("MIXFILE_DATA_DIR", "")
-	legacy := filepath.Join(cfg, "MixFile")
-	if err := os.MkdirAll(legacy, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	home, _ := os.UserHomeDir()
-	old := `{"version":1,"folders":["/"],"settings":{"download_dir":"` + home + `/Downloads/MixFile"}}`
-	if err := os.WriteFile(filepath.Join(legacy, "mixfile_store.json"), []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	svc, err := NewService("")
 	if err != nil {
 		t.Fatal(err)
@@ -85,8 +75,8 @@ func TestNewServicePortableDefaultsAndLegacyAdoption(t *testing.T) {
 		os.RemoveAll(filepath.Join(base, "downloads"))
 		store.SetDefaultDownloadDir("downloads")
 	})
-	if _, err := os.Stat(filepath.Join(base, "data", "mixfile_store.json")); err != nil {
-		t.Fatalf("legacy data not adopted: %v", err)
+	if _, err := os.Stat(filepath.Join(base, "data")); err != nil {
+		t.Fatalf("portable data dir not created: %v", err)
 	}
 	if got := svc.Store.GetSettings().DownloadDir; got != filepath.Join(base, "downloads") {
 		t.Fatalf("download dir = %q, want %q", got, filepath.Join(base, "downloads"))
