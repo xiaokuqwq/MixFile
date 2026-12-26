@@ -1693,6 +1693,9 @@ p, li { text-wrap: pretty; }
   padding: 12px 22px 16px;
   border-top: 0.5px solid var(--cds-border);
 }
-.ep-modal-foot #epEditorTestOut { margin-bottom: 10px; }
 .ep-modal-actions { display: flex; align-items: center; gap: 8px; }
 .ep-modal-spacer { flex: 1; }
+
+/* Dialog cancel: borderless secondary */
+.btn.btn-ghost { background: transparent; }
+.btn.btn-ghost:hover { background: var(--cds-fill-ghost-hover); }
