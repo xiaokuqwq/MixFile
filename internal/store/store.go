@@ -61,11 +61,28 @@ type Store struct {
 	data stateData
 }
 
-func defaultDownloadDir() string {
+// defaultDownloadDir is <portable>/downloads unless the app overrides it via SetDefaultDownloadDir.
+var defaultDownloadDir = "downloads"
+
+func SetDefaultDownloadDir(dir string) {
+	if dir != "" {
+		defaultDownloadDir = dir
+	}
+}
+
+// legacyDownloadDir is the pre-2.0.1 default (~/Downloads/MixFile), treated as "not customized".
+func legacyDownloadDir() string {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		return filepath.Join(home, "Downloads", "MixFile")
 	}
-	return "downloads"
+	return ""
+}
+
+func normalizeDownloadDir(dir string) string {
+	if dir == "" || dir == legacyDownloadDir() {
+		return defaultDownloadDir
+	}
+	return dir
 }
 
 func Open(dataPath string) (*Store, error) {
@@ -79,7 +96,7 @@ func Open(dataPath string) (*Store, error) {
 			Files:   []FileRecord{},
 			Folders: []string{"/"},
 			Settings: Settings{
-				DownloadDir:        defaultDownloadDir(),
+				DownloadDir:        defaultDownloadDir,
 				DefaultChunkKB:     1024,
 				DefaultConcurrency: 6,
 				EnableMD5Dedup:     true,
@@ -89,6 +106,7 @@ func Open(dataPath string) (*Store, error) {
 		},
 	}
 	raw, err := os.ReadFile(dataPath)
+	migrated := false
 	if err == nil && len(raw) > 0 {
 		_ = json.Unmarshal(raw, &s.data)
 	}
@@ -104,11 +122,15 @@ func Open(dataPath string) (*Store, error) {
 	if s.data.Settings.DefaultConcurrency <= 0 {
 		s.data.Settings.DefaultConcurrency = 6
 	}
-	if s.data.Settings.DownloadDir == "" {
-		s.data.Settings.DownloadDir = defaultDownloadDir()
+	if s.data.Settings.DownloadDir != normalizeDownloadDir(s.data.Settings.DownloadDir) {
+		s.data.Settings.DownloadDir = normalizeDownloadDir(s.data.Settings.DownloadDir)
+		migrated = true
 	}
 	if len(s.data.Endpoints) == 0 {
 		s.data.Endpoints = endpoint.BuiltinEndpoints()
+	}
+	if migrated {
+		_ = s.saveLocked()
 	}
 	return s, nil
 }
@@ -438,7 +460,7 @@ func (s *Store) SaveSettings(st Settings) error {
 		st.DefaultConcurrency = 6
 	}
 	if st.DownloadDir == "" {
-		st.DownloadDir = defaultDownloadDir()
+		st.DownloadDir = defaultDownloadDir
 	}
 	s.data.Settings = st
 	return s.saveLocked()

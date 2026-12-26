@@ -30,13 +30,16 @@ type AppService struct {
 }
 
 func NewService(dataDir string) (*AppService, error) {
+	defaultData, defaultDownload := defaultDirs()
+	store.SetDefaultDownloadDir(defaultDownload)
 	if dataDir == "" {
-		cfgDir, err := os.UserConfigDir()
-		if err != nil {
-			cfgDir = "."
-		}
-		dataDir = filepath.Join(cfgDir, "MixFile")
+		dataDir = os.Getenv("MIXFILE_DATA_DIR")
 	}
+	if dataDir == "" {
+		dataDir = defaultData
+		adoptLegacyData(dataDir)
+	}
+	_ = os.MkdirAll(defaultDownload, 0o755)
 	st, err := store.Open(filepath.Join(dataDir, "mixfile_store.json"))
 	if err != nil {
 		return nil, err
@@ -118,7 +121,7 @@ type SystemInfo struct {
 func (a *AppService) GetSystemInfo() SystemInfo {
 	base := a.HTTPBaseURL()
 	return SystemInfo{
-		Version:    "2.0.0",
+		Version:    "2.0.1",
 		HTTPBase:   base,
 		WebDAVURL:  base + "/webdav/",
 		FileCount:  len(a.Store.ListFiles("*", "")),
